@@ -1,0 +1,216 @@
+// Local protocol fixture. No production credentials or production users are used.
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+
+const db = new PGlite();
+await db.exec(`create role anon; create role authenticated; create schema auth; grant usage on schema auth to anon,authenticated;
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
+create table auth.sessions(id uuid primary key,user_id uuid,created_at timestamptz default now(),refreshed_at timestamptz,user_agent text);
+create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)$$;
+create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;`);
+const migrations = new URL("../../supabase/migrations/", import.meta.url);
+for (const file of (await readdir(migrations))
+  .filter((file) => file.endsWith(".sql"))
+  .sort())
+  await db.exec(await readFile(new URL(file, migrations), "utf8"));
+const ids: Record<string, string> = {
+  "owner@example.test": "10000000-0000-4000-8000-000000000001",
+  "member@example.test": "10000000-0000-4000-8000-000000000002",
+  "outside@example.test": "10000000-0000-4000-8000-000000000003",
+};
+for (const [email, id] of Object.entries(ids))
+  await db.query(
+    "insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())",
+    [id, email],
+  );
+await db.query(
+  "insert into public.ac_members(user_id,display_name,role) values($1,'海月','owner')",
+  [ids["owner@example.test"]],
+);
+await db.exec(
+  "update public.ac_applications set url='http://127.0.0.1:5173',oauth_client_id='learn-client',oauth_redirect_uri='http://127.0.0.1:5173/auth/callback' where id='learnpath'; update public.ac_applications set url='http://127.0.0.1:3000',oauth_client_id='blog-client',oauth_redirect_uri='http://127.0.0.1:3000/auth/sso/callback' where id='blog'",
+);
+type Token = { id: string; email: string; session: string };
+const tokens = new Map<string, Token>();
+let queue: Promise<unknown> = Promise.resolve();
+function user(info: Token) {
+  return {
+    id: info.id,
+    email: info.email,
+    aud: "authenticated",
+    role: "authenticated",
+    email_confirmed_at: new Date().toISOString(),
+    created_at: new Date().toISOString(),
+    app_metadata: { provider: "email", providers: ["email"] },
+    user_metadata: { name: info.email.split("@")[0] },
+    identities: [
+      {
+        id: info.id,
+        user_id: info.id,
+        provider: "email",
+        identity_data: { email: info.email },
+      },
+    ],
+  };
+}
+const server = createServer(async (request, response) => {
+  const url = new URL(request.url!, "http://127.0.0.1:55432");
+  const send = (value: unknown, status = 200) => {
+    response.writeHead(status, {
+      "Content-Type": "application/json",
+      "X-Supabase-Api-Version": "2024-01-01",
+    });
+    response.end(JSON.stringify(value));
+  };
+  const bearer = request.headers.authorization?.replace(/^Bearer /, "") || "";
+  const info = tokens.get(bearer);
+  let raw = "";
+  for await (const chunk of request) raw += chunk.toString();
+  let body: Record<string, unknown> = {};
+  try {
+    body = raw ? JSON.parse(raw) : {};
+  } catch {
+    send({ message: "Invalid JSON" }, 400);
+    return;
+  }
+  if (url.pathname === "/health") {
+    send({ ok: true });
+    return;
+  }
+  if (url.pathname === "/auth/v1/settings") {
+    send({ external: { email: true, google: false, github: false } });
+    return;
+  }
+  if (url.pathname === "/auth/v1/token") {
+    const email = String(body.email),
+      id = ids[email];
+    if (!id || body.password !== "test-password-123") {
+      send(
+        {
+          code: "invalid_credentials",
+          error: "invalid_grant",
+          error_description: "Invalid login credentials",
+        },
+        400,
+      );
+      return;
+    }
+    const session = randomUUID(),
+      payload = {
+        sub: id,
+        aud: "authenticated",
+        role: "authenticated",
+        email,
+        session_id: session,
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      };
+    const token =
+      Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString(
+        "base64url",
+      ) +
+      "." +
+      Buffer.from(JSON.stringify(payload)).toString("base64url") +
+      ".fixture-signature";
+    const info = { id, email, session };
+    tokens.set(token, info);
+    await db.query(
+      "insert into auth.sessions(id,user_id,user_agent) values($1,$2,'Chrome local test')",
+      [session, id],
+    );
+    send({
+      access_token: token,
+      token_type: "bearer",
+      refresh_token: "refresh-" + session,
+      expires_in: 3600,
+      expires_at: payload.exp,
+      user: user(info),
+    });
+    return;
+  }
+  if (url.pathname === "/auth/v1/user") {
+    if (!info) {
+      send({ message: "Invalid JWT", code: "bad_jwt" }, 401);
+      return;
+    }
+    send(user(info));
+    return;
+  }
+  if (url.pathname === "/auth/v1/logout") {
+    if (info && url.searchParams.get("scope") !== "others")
+      tokens.delete(bearer);
+    send({});
+    return;
+  }
+  if (url.pathname.startsWith("/auth/v1/oauth/authorizations/")) {
+    if (!info) {
+      send({ message: "Login required" }, 401);
+      return;
+    }
+    const id = url.pathname.split("/")[5];
+    if (url.pathname.endsWith("/consent") || id === "already") {
+      send({
+        redirect_url:
+          "http://127.0.0.1:5173/auth/callback?code=fixture-code&state=fixture-state",
+      });
+      return;
+    }
+    send({
+      authorization_id: id,
+      redirect_uri: "http://127.0.0.1:5173/auth/callback",
+      client: {
+        id: id === "denied" ? "unknown-client" : "learn-client",
+        name: "LearnPath",
+        uri: "http://127.0.0.1:5173",
+        logo_uri: "",
+      },
+      user: { id: info.id, email: info.email },
+      scope: "openid email profile",
+    });
+    return;
+  }
+  if (url.pathname.startsWith("/rest/v1/rpc/")) {
+    const name = url.pathname.split("/").pop()!;
+    if (
+      !/^ac_[a-z_]+$/.test(name) ||
+      !Object.keys(body).every((key) => /^p_[a-z_]+$/.test(key))
+    ) {
+      send({ message: "Invalid RPC" }, 400);
+      return;
+    }
+    const call = async () => {
+      await db.exec("begin");
+      try {
+        await db.query("select set_config('request.jwt.claims',$1,true)", [
+          JSON.stringify(
+            info ? { sub: info.id, session_id: info.session } : {},
+          ),
+        ]);
+        await db.exec(
+          info ? "set local role authenticated" : "set local role anon",
+        );
+        const args = Object.keys(body)
+          .map((key, i) => `${key} => $${i + 1}`)
+          .join(",");
+        const result = await db.query<{ data: unknown }>(
+          `select public.${name}(${args}) as data`,
+          Object.values(body).map((value) =>
+            typeof value === "object" ? JSON.stringify(value) : value,
+          ),
+        );
+        await db.exec("commit");
+        send(result.rows[0]?.data);
+      } catch (error) {
+        await db.exec("rollback");
+        send({ message: (error as Error).message }, 400);
+      }
+    };
+    queue = queue.then(call, call);
+    await queue;
+    return;
+  }
+  send({ message: "Not found" }, 404);
+});
+server.listen(55432, "127.0.0.1");

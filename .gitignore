@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.next-e2e/
+.cache/
+.env*
+!.env.example
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+supabase/.temp/
+integrations/checkouts/

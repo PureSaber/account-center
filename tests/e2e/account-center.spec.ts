@@ -1,0 +1,121 @@
+import { test, expect, type Page } from "@playwright/test";
+
+async function login(page: Page, email = "owner@example.test") {
+  await page.goto("/login");
+  await page.getByLabel("邮箱地址").fill(email);
+  await page.getByLabel("密码", { exact: true }).fill("test-password-123");
+  await page.getByRole("button", { name: "进入个人空间" }).click();
+  await expect(page.getByRole("heading", { name: "我的应用。" })).toBeVisible();
+}
+test("完整邀请、成员登录、资料修改和权限撤销流程", async ({
+  page,
+  browser,
+}) => {
+  await login(page);
+  await expect(page.getByRole("heading", { name: "LearnPath" })).toBeVisible();
+  await page.screenshot({
+    path: "test-results/account-center-desktop.png",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "成员与邀请", exact: true }).click();
+  await page.getByRole("button", { name: "邀请新成员" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("受邀邮箱").fill("member@example.test");
+  await dialog.getByLabel("LearnPath", { exact: true }).check();
+  await dialog.getByRole("button", { name: "创建邀请链接" }).click();
+  await expect(dialog.getByRole("status")).toContainText("邀请已创建");
+  const invitation = await dialog.getByLabel("邀请链接").inputValue();
+  await dialog.getByLabel("关闭弹窗").click();
+  const context = await browser.newContext();
+  const member = await context.newPage();
+  await member.goto(invitation);
+  await member.getByLabel("邮箱地址").fill("member@example.test");
+  await member.getByLabel("密码", { exact: true }).fill("test-password-123");
+  await member.getByRole("button", { name: "进入个人空间" }).click();
+  await expect(
+    member.getByRole("heading", { name: "新的空间，等你加入。" }),
+  ).toBeVisible();
+  await member.getByRole("button", { name: "接受邀请，进入空间" }).click();
+  await expect(
+    member.getByRole("heading", { name: "LearnPath" }),
+  ).toBeVisible();
+  await expect(
+    member.getByRole("heading", { name: "海月的小汤屋" }),
+  ).toHaveCount(0);
+  await expect(
+    member.getByRole("button", { name: "成员与邀请", exact: true }),
+  ).toHaveCount(0);
+  await member.getByRole("button", { name: "个人资料", exact: true }).click();
+  await member.getByLabel("显示名称").fill("受邀朋友");
+  await member.getByRole("button", { name: "保存个人资料" }).click();
+  await expect(member.getByRole("status")).toContainText("已保存");
+  await page.reload();
+  const row = page.getByRole("row").filter({ hasText: "member@example.test" });
+  await expect(row).toContainText("受邀朋友");
+  await row.getByRole("button", { name: "管理" }).click();
+  await page.getByRole("button", { name: "停用账号访问" }).click();
+  await expect(
+    page.getByRole("button", { name: "重新启用账号" }),
+  ).toBeVisible();
+  await member.reload();
+  await expect(
+    member.getByRole("heading", { name: "你的身份已验证。" }),
+  ).toBeVisible();
+  await context.close();
+});
+test("登录错误和手机布局", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/login");
+  await page.getByLabel("邮箱地址").fill("owner@example.test");
+  await page.getByLabel("密码", { exact: true }).fill("incorrect-password");
+  await page.getByRole("button", { name: "进入个人空间" }).click();
+  await expect(page.locator('p[role="alert"]')).toContainText(
+    "邮箱或密码不正确",
+  );
+  await page.getByLabel("密码", { exact: true }).fill("test-password-123");
+  await page.getByRole("button", { name: "进入个人空间" }).click();
+  await expect(page.getByRole("heading", { name: "我的应用。" })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: "test-results/account-center-mobile.png",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "登录与安全", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "登录设备" })).toBeVisible();
+  await expect(page.getByText("当前设备", { exact: true })).toBeVisible();
+});
+test("未受邀用户登录后没有应用入口", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("邮箱地址").fill("outside@example.test");
+  await page.getByLabel("密码", { exact: true }).fill("test-password-123");
+  await page.getByRole("button", { name: "进入个人空间" }).click();
+  await expect(
+    page.getByRole("heading", { name: "你的身份已验证。" }),
+  ).toBeVisible();
+  const response = await page.request.get("/launch/learnpath", {
+    maxRedirects: 0,
+  });
+  expect(response.status()).toBe(403);
+});
+test("授权页核验应用，批准后通过授权码返回应用", async ({ page }) => {
+  await login(page);
+  await page.goto("/oauth/consent?authorization_id=denied");
+  await expect(
+    page.getByRole("heading", { name: "这个应用尚未向你开放" }),
+  ).toBeVisible();
+  await page.route("http://127.0.0.1:5173/auth/callback**", (route) =>
+    route.fulfill({ body: "Application callback received" }),
+  );
+  await page.goto("/oauth/consent?authorization_id=allowed");
+  await expect(
+    page.getByRole("heading", { name: "进入LearnPath" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "同意并继续" }).click();
+  await expect(page).toHaveURL(
+    /auth\/callback\?code=fixture-code&state=fixture-state/,
+  );
+});
