@@ -24,7 +24,7 @@ flowchart TD
 
 账号中心使用原生Supabase Cookie会话。应用通过标准OIDC授权码与PKCE流程，令牌由Supabase签发。授权页面始终检查应用访问权，包括用户以前已经同意过的快速返回分支。
 
-SPA由oidc-client-ts负责协议、state/nonce、刷新和会话事件；向Supabase数据API传递其access token。博客由openid-client负责协议校验，用应用独有的密钥加密服务端会话Cookie。不能把OAuth刷新令牌直接交给supabase-js原生Auth刷新接口。
+SPA由oidc-client-ts负责协议、state/nonce、刷新和会话事件；向Supabase数据API传递其access token。博客由openid-client负责协议校验，令牌使用应用独有的密钥加密后保存在数据库，HttpOnly Cookie保存随机会话标识。OAuth令牌通过OIDC库刷新。
 
 ## 撤销范围
 

@@ -13,7 +13,9 @@ import {
   providerAction,
   resetAction,
   signupAction,
+  verifyEmailAction,
 } from "@/app/actions";
+import type { ActionState } from "@/lib/types";
 import { ActionForm } from "./forms";
 
 export function LoginForm({
@@ -27,21 +29,29 @@ export function LoginForm({
   invited: boolean;
   callbackError?: string;
 }) {
-  const [mode, setMode] = useState<"password" | "email" | "reset" | "signup">(
-    "password",
-  );
+  const [mode, setMode] = useState<
+    "password" | "email" | "verify" | "reset" | "signup"
+  >("password");
   const [email, setEmail] = useState("");
+  async function sendCode(state: ActionState, form: FormData) {
+    const result = await emailLinkAction(state, form);
+    if (result.success) setMode("verify");
+    return result;
+  }
   const action =
     mode === "password"
       ? loginAction
       : mode === "email"
-        ? emailLinkAction
-        : mode === "reset"
-          ? resetAction
-          : signupAction;
+        ? sendCode
+        : mode === "verify"
+          ? verifyEmailAction
+          : mode === "reset"
+            ? resetAction
+            : signupAction;
   const titles = {
     password: "欢迎回来",
-    email: "用邮件链接登录",
+    email: "用邮箱验证码登录",
+    verify: "输入邮箱验证码",
     reset: "找回密码",
     signup: "创建你的账号",
   };
@@ -104,11 +114,13 @@ export function LoginForm({
               ? "使用收到邀请的邮箱，开始你的个人空间。"
               : mode === "reset"
                 ? "我们会发送一封邮件，帮助你重新设置密码。"
-                : "登录海月通行证，继续你的应用与进度。"}
+                : mode === "verify"
+                  ? `验证码已发送至 ${email}。`
+                  : "登录海月通行证，继续你的应用与进度。"}
           </p>
-          {callbackError && (
+          {callbackError && mode === "password" && (
             <p className="notice error" role="alert">
-              登录链接未完成验证，请重新发起登录。
+              登录链接已失效，请使用邮箱验证码重新登录。
             </p>
           )}
           {mode === "password" && providers.length > 0 && (
@@ -142,7 +154,11 @@ export function LoginForm({
                 ? "进入个人空间 →"
                 : mode === "signup"
                   ? "创建账号"
-                  : "发送邮件"
+                  : mode === "verify"
+                    ? "验证并登录"
+                    : mode === "email"
+                      ? "发送验证码"
+                      : "发送邮件"
             }
             className="stack login-fields"
           >
@@ -155,10 +171,35 @@ export function LoginForm({
                 autoComplete="email"
                 placeholder="you@example.com"
                 value={email}
+                readOnly={mode === "verify"}
                 onChange={(event) => setEmail(event.target.value)}
                 required
               />
             </label>
+            {mode === "verify" && (
+              <label>
+                邮箱验证码
+                <input
+                  name="token"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6,8}"
+                  minLength={6}
+                  maxLength={8}
+                  placeholder="输入邮件中的验证码"
+                  required
+                />
+              </label>
+            )}
+            {mode === "verify" && (
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => setMode("email")}
+              >
+                重新获取验证码
+              </button>
+            )}
             {(mode === "password" || mode === "signup") && (
               <label>
                 密码
@@ -189,7 +230,7 @@ export function LoginForm({
           {mode === "password" && (
             <button className="email-switch" onClick={() => setMode("email")}>
               <Mail size={16} />
-              使用邮件链接登录
+              使用邮箱验证码登录
               <ArrowUpRight size={15} />
             </button>
           )}

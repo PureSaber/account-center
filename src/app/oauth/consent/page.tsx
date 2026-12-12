@@ -43,7 +43,7 @@ export default async function Consent({
     return (
       <main className="standalone">
         <h1>登录请求未能读取</h1>
-        <p>请从应用重新发起登录。部署时需要在Supabase启用OAuth Server。</p>
+        <p>请返回应用，重新发起登录。</p>
         <Link className="button secondary" href="/">
           返回我的应用
         </Link>
