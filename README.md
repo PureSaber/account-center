@@ -6,7 +6,7 @@
 
 ## 当前实现
 
-- 邮箱密码、邮件链接、找回密码；自动读取项目已启用的Google/GitHub登录方式。
+- 邮箱密码、邮箱验证码、找回密码；自动读取项目已启用的Google/GitHub登录方式。
 - 我的应用、个人资料、登录设备、账号切换。
 - 按邮箱发放邀请链接，支持7天有效期、撤回、一次性接受、按应用指定成员或管理员。
 - 所有者管理应用、成员状态、应用角色，以及现有会话的应用访问。
@@ -42,7 +42,7 @@ values ('已有Supabase用户的UUID','显示名称','owner');
 ## 完成跨应用登录
 
 1. 给账号中心部署HTTPS地址，设置`NEXT_PUBLIC_SITE_URL`。
-2. Supabase Auth的Site URL指向账号中心，并登记`/auth/callback`。需要邮件登录时配置自定义SMTP；邮件链接使用PKCE，需在发起登录的浏览器中完成。
+2. Supabase Auth的Site URL指向账号中心，并登记`/auth/callback`。需要邮件登录时配置自定义SMTP；Magic link or OTP邮件模板使用`supabase/templates/magic-code.html`，主题为“海月通行证登录验证码”。用户在登录页输入邮件中的验证码，避免邮件链接预览及浏览器切换影响登录。
 3. 在Supabase启用OAuth Server，Authorization Path设为`/oauth/consent`，关闭动态客户端注册；使用非对称JWT签名密钥以支持OIDC。
 4. 分别登记LearnPath的public客户端和博客的confidential客户端，填写精确回调地址。客户端secret只保存在博客服务端。
 5. 在账号中心“应用管理”关联Client ID、访问地址和OAuth回调地址。

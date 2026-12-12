@@ -60,10 +60,31 @@ export async function emailLinkAction(
       },
     });
     if (error) throw new Error(error.message);
-    return { success: "登录链接已发送，请在当前设备打开邮件。" };
+    return { success: "验证码已发送，请查收邮件。" };
   } catch (error) {
     return { error: message(error) };
   }
+}
+export async function verifyEmailAction(
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const next = localPath(form.get("next"));
+  try {
+    const email = emailAddress(textField(form, "email", 254));
+    const token = textField(form, "token", 16).replace(/\s/g, "");
+    if (!/^\d{6,8}$/.test(token)) return { error: "请输入邮件中的验证码。" };
+    const client = await supabaseServer();
+    const { error } = await client.auth.verifyOtp({
+      email,
+      token,
+      type: "email",
+    });
+    if (error) return { error: "验证码不正确或已过期，请重新获取。" };
+  } catch (error) {
+    return { error: message(error) };
+  }
+  redirect(next);
 }
 export async function resetAction(
   _: ActionState,

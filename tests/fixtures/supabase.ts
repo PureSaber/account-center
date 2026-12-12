@@ -83,10 +83,18 @@ const server = createServer(async (request, response) => {
     send({ external: { email: true, google: false, github: false } });
     return;
   }
-  if (url.pathname === "/auth/v1/token") {
+  if (url.pathname === "/auth/v1/otp") {
+    send({});
+    return;
+  }
+  if (url.pathname === "/auth/v1/token" || url.pathname === "/auth/v1/verify") {
     const email = String(body.email),
       id = ids[email];
-    if (!id || body.password !== "test-password-123") {
+    const valid =
+      url.pathname === "/auth/v1/verify"
+        ? body.token === "123456" && body.type === "email"
+        : body.password === "test-password-123";
+    if (!id || !valid) {
       send(
         {
           code: "invalid_credentials",

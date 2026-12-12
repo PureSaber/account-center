@@ -1,5 +1,23 @@
 import { test, expect, type Page } from "@playwright/test";
 
+test("邮箱验证码登录保留原返回页面，错误验证码可重试", async ({ page }) => {
+  await page.goto("/login?next=%2F%3Fview%3Dprofile&error=callback");
+  await page.getByRole("button", { name: "使用邮箱验证码登录" }).click();
+  await page.getByLabel("邮箱地址").fill("owner@example.test");
+  await page.getByRole("button", { name: "发送验证码", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "输入邮箱验证码。" }),
+  ).toBeVisible();
+  await page.getByLabel("邮箱验证码").fill("000000");
+  await page.getByRole("button", { name: "验证并登录" }).click();
+  await expect(
+    page.getByText("验证码不正确或已过期，请重新获取。", { exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("邮箱验证码").fill("123456");
+  await page.getByRole("button", { name: "验证并登录" }).click();
+  await expect(page).toHaveURL(/\/?\?view=profile$/);
+});
+
 async function login(page: Page, email = "owner@example.test") {
   await page.goto("/login");
   await page.getByLabel("邮箱地址").fill(email);
