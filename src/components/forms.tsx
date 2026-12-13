@@ -7,19 +7,27 @@ import type { ActionState } from "@/lib/types";
 export function Submit({
   children = "保存",
   className = "button primary",
+  disabled = false,
 }: {
   children?: React.ReactNode;
   className?: string;
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
-    <button className={className} disabled={pending} type="submit">
+    <button className={className} disabled={pending || disabled} type="submit">
       {pending ? <LoaderCircle size={16} className="spin" /> : null}
       {pending ? "正在处理…" : children}
     </button>
   );
 }
-export function CopyButton({ value }: { value: string }) {
+export function CopyButton({
+  value,
+  label = "复制链接",
+}: {
+  value: string;
+  label?: string;
+}) {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -33,12 +41,12 @@ export function CopyButton({ value }: { value: string }) {
             setCopied(true);
             setError("");
           } catch {
-            setError("请选中上方链接手动复制。");
+            setError("请选中上方内容手动复制。");
           }
         }}
       >
         {copied ? <Check size={15} /> : <Copy size={15} />}
-        {copied ? "已复制" : "复制链接"}
+        {copied ? "已复制" : label}
       </button>
       {error && <small>{error}</small>}
     </>

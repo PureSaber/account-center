@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { viewer } from "@/lib/data";
@@ -80,8 +81,7 @@ export default async function Consent({
     );
   return (
     <main className="standalone">
-      <span className="brand-mark">k·</span>
-      <span className="eyebrow">CONTINUE WITH KURAGE ID</span>
+      <Brand />
       <h1>进入{app.name}</h1>
       <p>使用当前通行证登录。应用将获得你的用户标识及授权的基本资料。</p>
       <p className="muted">请求范围：{authorization.scope}</p>

@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { authProviders, supabaseServer } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/config";
 import {
   applicationUrl,
@@ -152,25 +152,44 @@ export async function passwordAction(
     return { error: message(error) };
   }
 }
-export async function providerAction(form: FormData) {
-  const provider = textField(form, "provider");
-  if (provider !== "google" && provider !== "github")
-    throw new Error("不支持的登录方式。");
+export async function providerAction(
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const provider = (await authProviders())?.find(
+    (item) => item === form.get("provider"),
+  );
+  if (!provider) return { error: "此登录方式暂不可用，请刷新后重试。" };
+  const linking = form.get("link") === "true";
+  const callback = new URL("/auth/callback", siteUrl());
+  callback.searchParams.set(
+    "next",
+    linking ? "/?view=security" : localPath(form.get("next")),
+  );
+  if (linking) callback.searchParams.set("link", provider);
   const client = await supabaseServer();
-  const callback = `${siteUrl()}/auth/callback?next=${encodeURIComponent(localPath(form.get("next")))}`;
-  const result =
-    form.get("link") === "true"
-      ? await client.auth.linkIdentity({
-          provider,
-          options: { redirectTo: callback },
-        })
-      : await client.auth.signInWithOAuth({
-          provider,
-          options: { redirectTo: callback },
-        });
-  if (result.error) throw new Error(result.error.message);
-  if (!result.data.url) throw new Error("服务未返回登录地址。");
-  redirect(result.data.url);
+  const credentials = { provider, options: { redirectTo: callback.href } };
+  let destination: string;
+  try {
+    if (linking) {
+      const {
+        data: { user },
+      } = await client.auth.getUser();
+      if (!user) return { error: "登录已过期，请重新登录后再绑定。" };
+      if (user.identities?.some((identity) => identity.provider === provider))
+        return { error: "该方式已绑定，请刷新页面。" };
+    }
+    const { data, error } = linking
+      ? await client.auth.linkIdentity(credentials)
+      : await client.auth.signInWithOAuth(credentials);
+    if (error?.code === "manual_linking_disabled")
+      return { error: "尚未开放手动绑定，请联系空间所有者。" };
+    if (error || !data.url) return { error: "无法发起授权，请稍后重试。" };
+    destination = data.url;
+  } catch {
+    return { error: "无法连接授权服务，请稍后重试。" };
+  }
+  redirect(destination);
 }
 export async function signoutAction(form: FormData) {
   const client = await supabaseServer();

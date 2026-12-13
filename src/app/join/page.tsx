@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { viewer } from "@/lib/data";
@@ -19,8 +20,7 @@ export default async function Join() {
   const { user } = await viewer("/join");
   return (
     <main className="standalone">
-      <span className="brand-mark">k·</span>
-      <span className="eyebrow">YOU ARE INVITED</span>
+      <Brand />
       <h1>新的空间，等你加入。</h1>
       <p>
         当前登录：<strong>{user.email}</strong>

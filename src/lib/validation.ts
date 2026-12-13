@@ -8,7 +8,8 @@ export function localPath(value: unknown, fallback = "/") {
     return fallback;
   try {
     const url = new URL(value, "https://account.invalid");
-    return url.origin === "https://account.invalid"
+    return url.origin === "https://account.invalid" &&
+      !url.pathname.startsWith("//")
       ? url.pathname + url.search
       : fallback;
   } catch {

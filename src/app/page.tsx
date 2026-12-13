@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import Link from "next/link";
 import { AccountShell } from "@/components/account-shell";
 import { dashboard } from "@/lib/data";
@@ -8,14 +9,13 @@ export const dynamic = "force-dynamic";
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; error?: string; linked?: string }>;
 }) {
   const { user, data } = await dashboard();
   if (!data.member)
     return (
       <main className="standalone">
-        <span className="brand-mark">k·</span>
-        <span className="eyebrow">A PRIVATE SPACE</span>
+        <Brand />
         <h1>你的身份已验证。</h1>
         <p>当前账号还没有应用空间的访问权限，或原有会话的访问已被撤销。</p>
         <p className="muted">
@@ -29,12 +29,16 @@ export default async function Home({
         </Link>
       </main>
     );
+  const params = await searchParams;
   return (
     <AccountShell
-      user={user}
+      key={params.view || "apps"}
+      linked={user.identities?.map(({ provider }) => provider) ?? []}
+      verified={!!user.email_confirmed_at}
+      feedback={{ error: params.error, linked: params.linked }}
       data={data}
-      providers={await authProviders()}
-      initialView={(await searchParams).view || "apps"}
+      providers={params.view === "security" ? await authProviders() : null}
+      initialView={params.view || "apps"}
     />
   );
 }

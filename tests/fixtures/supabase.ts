@@ -1,6 +1,6 @@
 // Local protocol fixture. No production credentials or production users are used.
 import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 
@@ -34,6 +34,11 @@ await db.exec(
 );
 type Token = { id: string; email: string; session: string };
 const tokens = new Map<string, Token>();
+const grants = new Map<
+  string,
+  { email: string; provider: string; challenge: string }
+>();
+const identities = new Map<string, Set<string>>();
 let queue: Promise<unknown> = Promise.resolve();
 function user(info: Token) {
   return {
@@ -46,6 +51,11 @@ function user(info: Token) {
     app_metadata: { provider: "email", providers: ["email"] },
     user_metadata: { name: info.email.split("@")[0] },
     identities: [
+      ...Array.from(identities.get(info.email) ?? [], (provider) => ({
+        id: info.id,
+        provider,
+        user_id: info.id,
+      })),
       {
         id: info.id,
         user_id: info.id,
@@ -80,7 +90,47 @@ const server = createServer(async (request, response) => {
     return;
   }
   if (url.pathname === "/auth/v1/settings") {
-    send({ external: { email: true, google: false, github: false } });
+    send({
+      external: {
+        email: true,
+        google: true,
+        github: true,
+        discord: true,
+        gitlab: true,
+      },
+    });
+    return;
+  }
+  if (
+    url.pathname === "/auth/v1/authorize" ||
+    url.pathname === "/auth/v1/user/identities/authorize"
+  ) {
+    const linking = url.pathname.includes("/identities/");
+    const provider = url.searchParams.get("provider");
+    const target = new URL(url.searchParams.get("redirect_to") || "/", url);
+    const challenge = url.searchParams.get("code_challenge");
+    if (
+      target.origin !== "http://127.0.0.1:3101" ||
+      target.pathname !== "/auth/callback" ||
+      !provider ||
+      !challenge ||
+      (linking && !info)
+    ) {
+      send({ message: "Invalid authorization" }, 400);
+      return;
+    }
+    const code = randomUUID();
+    grants.set(code, {
+      email: info?.email ?? "owner@example.test",
+      provider,
+      challenge,
+    });
+    target.searchParams.set("code", code);
+    if (linking) send({ url: target.href });
+    else {
+      response.writeHead(302, { Location: target.href });
+      response.end();
+    }
     return;
   }
   if (url.pathname === "/auth/v1/otp") {
@@ -88,12 +138,30 @@ const server = createServer(async (request, response) => {
     return;
   }
   if (url.pathname === "/auth/v1/token" || url.pathname === "/auth/v1/verify") {
+    if (url.searchParams.get("grant_type") === "pkce") {
+      const code = String(body.auth_code);
+      const grant = grants.get(code);
+      grants.delete(code);
+      if (
+        !grant ||
+        createHash("sha256")
+          .update(String(body.code_verifier))
+          .digest("base64url") !== grant.challenge
+      ) {
+        send({ message: "Invalid PKCE flow" }, 400);
+        return;
+      }
+      const linked = identities.get(grant.email) ?? new Set<string>();
+      identities.set(grant.email, linked.add(grant.provider));
+      body.email = grant.email;
+    }
     const email = String(body.email),
       id = ids[email];
     const valid =
       url.pathname === "/auth/v1/verify"
         ? body.token === "123456" && body.type === "email"
-        : body.password === "test-password-123";
+        : url.searchParams.get("grant_type") === "pkce" ||
+          body.password === "test-password-123";
     if (!id || !valid) {
       send(
         {

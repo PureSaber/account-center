@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import Link from "next/link";
 import { viewer } from "@/lib/data";
 import { passwordAction } from "../actions";
@@ -6,7 +7,7 @@ export default async function Password() {
   await viewer("/password");
   return (
     <main className="standalone">
-      <span className="eyebrow">ACCOUNT RECOVERY</span>
+      <Brand />
       <h1>设置新密码</h1>
       <ActionForm action={passwordAction} className="stack" submit="保存新密码">
         <label>
@@ -30,8 +31,8 @@ export default async function Password() {
           />
         </label>
       </ActionForm>
-      <Link className="text-button" href="/">
-        返回个人空间
+      <Link className="text-button" href="/?view=security">
+        返回登录与安全
       </Link>
     </main>
   );

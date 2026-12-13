@@ -1,5 +1,47 @@
 import { test, expect, type Page } from "@playwright/test";
 
+test("第三方登录保留目标，绑定后显示真实身份，取消不影响会话", async ({
+  page,
+}) => {
+  await page.goto("/login?next=%2F%3Fview%3Dsecurity");
+  for (const provider of ["Google", "GitHub", "GitLab", "Discord"]) {
+    await expect(
+      page.getByRole("button", { name: provider, exact: true }),
+    ).toBeVisible();
+  }
+  await page.screenshot({
+    path: "test-results/login.png",
+    caret: "initial",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Discord" }).click();
+  await expect(page).toHaveURL(/\?view=security$/);
+  await expect(
+    page.locator(".provider-row").filter({ hasText: "Discord" }),
+  ).toContainText("已绑定");
+  await page.getByRole("button", { name: /绑定 GitLab/ }).click();
+  await expect(page.getByRole("status")).toHaveText("已绑定 GitLab。");
+  await page.goto("/auth/callback?link=github&error=access_denied");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "已取消绑定。",
+  );
+  await expect(page.getByRole("button", { name: /绑定 GitHub/ })).toBeVisible();
+  await page.getByRole("button", { name: "退出登录" }).click();
+  await expect(page.getByLabel("邮箱地址")).toBeVisible();
+});
+
+test("授权失败后可继续前往原页面", async ({ page }) => {
+  await page.goto(
+    "/auth/callback?error=access_denied&next=%2F%3Fview%3Dprofile",
+  );
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
+    "已取消授权",
+  );
+  await page.getByRole("button", { name: "Google" }).click();
+  await expect(page).toHaveURL(/\?view=profile$/);
+  await expect(page.getByLabel("显示名称")).toBeVisible();
+});
+
 test("邮箱验证码登录保留原返回页面，错误验证码可重试", async ({ page }) => {
   await page.goto("/login?next=%2F%3Fview%3Dprofile&error=callback");
   await page.getByRole("button", { name: "使用邮箱验证码登录" }).click();
@@ -84,6 +126,11 @@ test("完整邀请、成员登录、资料修改和权限撤销流程", async ({
 test("登录错误和手机布局", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/login");
+  await page.screenshot({
+    path: "test-results/login-mobile.png",
+    caret: "initial",
+    fullPage: true,
+  });
   await page.getByLabel("邮箱地址").fill("owner@example.test");
   await page.getByLabel("密码", { exact: true }).fill("incorrect-password");
   await page.getByRole("button", { name: "进入个人空间" }).click();
@@ -105,6 +152,35 @@ test("登录错误和手机布局", async ({ page }) => {
   await page.getByRole("button", { name: "登录与安全", exact: true }).click();
   await expect(page.getByRole("heading", { name: "登录设备" })).toBeVisible();
   await expect(page.getByText("当前设备", { exact: true })).toBeVisible();
+});
+test("应用搜索、窄屏导航和键盘关闭弹窗", async ({ page }) => {
+  await login(page);
+  await page.getByRole("searchbox").fill("missing");
+  await expect(
+    page.getByRole("heading", { name: "没有找到这个应用" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "清空搜索" }).click();
+  await expect(page.getByRole("article")).toHaveCount(2);
+  await page.getByRole("button", { name: "管理安全设置" }).click();
+  await expect(page.getByRole("heading", { name: "登录设备" })).toBeVisible();
+  await page.screenshot({ path: "test-results/security.png", fullPage: true });
+  await page.goBack();
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 740 });
+  for (const name of ["个人资料", "登录与安全", "成员与邀请", "应用管理"]) {
+    await page.getByRole("navigation").getByRole("button", { name }).click();
+    await expect(
+      page.getByRole("heading", { name, exact: true }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+  }
+  const connect = page.getByRole("button", { name: "连接新应用" });
+  await connect.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(connect).toBeFocused();
 });
 test("未受邀用户登录后没有应用入口", async ({ page }) => {
   await page.goto("/login");

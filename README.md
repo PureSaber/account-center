@@ -2,11 +2,11 @@
 
 面向所有者与受邀用户的私人应用账号中心。Supabase提供身份认证，账号中心管理应用、邀请和访问权限，业务数据继续保存在各应用。
 
-**项目状态：已部署，博客登录已接入。**[海月通行证](https://kurage-id-puresaber.vercel.app)已完成邮箱验证码登录、博客授权回跳和管理员身份的线上验证；[博客管理面板](https://kurage.space/admin)可正常访问。LearnPath接入与Google/GitHub登录实测仍待完成。
+**项目状态：已部署，博客登录已接入。**[海月通行证](https://kurage-id-puresaber.vercel.app)已完成邮箱验证码登录、博客授权回跳和管理员身份的线上验证；[博客管理面板](https://kurage.space/admin)可正常访问。LearnPath接入与第三方登录实测仍待完成。
 
 ## 当前实现
 
-- 邮箱密码、邮箱验证码、找回密码；自动读取项目已启用的Google/GitHub登录方式。
+- 邮箱密码、邮箱验证码、找回密码；按 Supabase 设置展示 Google、GitHub、Discord、GitLab，支持登录后绑定。详见[认证功能拆解与配置](docs/auth-ui.md)。
 - 我的应用、个人资料、登录设备、账号切换。
 - 按邮箱发放邀请链接，支持7天有效期、撤回、一次性接受、按应用指定成员或管理员。
 - 所有者管理应用、成员状态、应用角色，以及现有会话的应用访问。
@@ -73,7 +73,7 @@ npm run test:e2e
 - [x] 生产环境OAuth Server配置与博客客户端注册。
 - [x] 博客接入、真实授权回跳与管理员身份验收。
 - [ ] LearnPath业务代码接入与跨站登录验收。
-- [ ] Google/GitHub登录与账号绑定验收。
+- [ ] Google、GitHub、Discord、GitLab 真实登录与账号绑定验收。
 - [ ] 头像设置。
 - [ ] 账号中心自定义域名。
 

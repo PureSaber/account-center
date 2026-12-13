@@ -1,16 +1,12 @@
 "use client";
 import { useState } from "react";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  GitBranch,
-  Mail,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Mail } from "lucide-react";
+import { Brand } from "./brand";
+import { ProviderOptions } from "./provider-options";
+import type { LoginProvider } from "@/lib/providers";
 import {
   emailLinkAction,
   loginAction,
-  providerAction,
   resetAction,
   signupAction,
   verifyEmailAction,
@@ -25,7 +21,7 @@ export function LoginForm({
   callbackError,
 }: {
   next: string;
-  providers: string[];
+  providers: LoginProvider[] | null;
   invited: boolean;
   callbackError?: string;
 }) {
@@ -33,6 +29,7 @@ export function LoginForm({
     "password" | "email" | "verify" | "reset" | "signup"
   >("password");
   const [email, setEmail] = useState("");
+  const [reveal, setReveal] = useState(false);
   async function sendCode(state: ActionState, form: FormData) {
     const result = await emailLinkAction(state, form);
     if (result.success) setMode("verify");
@@ -58,53 +55,28 @@ export function LoginForm({
   return (
     <main className="login-page">
       <section className="login-story">
-        <a className="brand" href="/">
-          {" "}
-          <span className="brand-mark">
-            k<span>·</span>
-          </span>
-          <span>
-            海月通行证<small>KURAGE ID</small>
-          </span>
-        </a>
-        <div className="story-copy">
-          <span className="eyebrow">ONE IDENTITY. YOUR OWN SPACE.</span>
-          <h1>
-            一个账号，
-            <br />
-            连接你的每一面。
-          </h1>
-          <p>
-            学习的路线、生活的记录、正在进行的计划。
-            <br />
-            从这里出发，让它们自然相连。
-          </p>
-        </div>
-        <div className="orbit-art" aria-hidden="true">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <div className="orbit-center">
-            k<span>·</span>
-          </div>
-          <span className="orbit-dot dot-one" />
-          <span className="orbit-dot dot-two" />
-          <div className="orbit-label label-one">↗ 持续探索</div>
-          <div className="orbit-label label-two">✦ 保留每一步</div>
-        </div>
-        <div className="story-footer">
-          <ShieldCheck size={15} />
-          仅向你与受邀的朋友开放<span>EST. 2026</span>
-        </div>
+        <Brand />
+        <h1>
+          一个账号，
+          <br />
+          连接你的应用。
+        </h1>
+        <p>仅对空间所有者和受邀成员开放</p>
       </section>
       <section className="login-panel">
         <div className="login-panel-inner">
           {mode !== "password" && (
-            <button className="text-button" onClick={() => setMode("password")}>
+            <button
+              className="text-button"
+              onClick={() => {
+                setReveal(false);
+                setMode("password");
+              }}
+            >
               <ArrowLeft size={15} />
               返回登录
             </button>
           )}
-          <span className="eyebrow">YOUR PRIVATE APPLICATION SPACE</span>
           <h2>
             {titles[mode]}
             <span>。</span>
@@ -116,35 +88,18 @@ export function LoginForm({
                 ? "我们会发送一封邮件，帮助你重新设置密码。"
                 : mode === "verify"
                   ? `验证码已发送至 ${email}。`
-                  : "登录海月通行证，继续你的应用与进度。"}
+                  : mode === "email"
+                    ? "我们会向你的邮箱发送一次性验证码。"
+                    : invited
+                      ? "请使用收到邀请的邮箱登录。"
+                      : "登录海月通行证，进入个人空间。"}
           </p>
           {callbackError && mode === "password" && (
             <p className="notice error" role="alert">
-              登录链接已失效，请使用邮箱验证码重新登录。
+              {callbackError === "cancelled"
+                ? "已取消授权，可选择其他登录方式。"
+                : "登录未完成，请重试或使用邮箱验证码。"}
             </p>
-          )}
-          {mode === "password" && providers.length > 0 && (
-            <>
-              <div className="social-buttons">
-                {providers.map((provider) => (
-                  <form key={provider} action={providerAction}>
-                    <input type="hidden" name="provider" value={provider} />
-                    <input type="hidden" name="next" value={next} />
-                    <button className="button secondary" type="submit">
-                      {provider === "github" ? (
-                        <GitBranch size={18} />
-                      ) : (
-                        <span className="google-mark">G</span>
-                      )}
-                      {provider === "github" ? "GitHub" : "Google"}
-                    </button>
-                  </form>
-                ))}
-              </div>
-              <div className="divider">
-                <span>或使用邮箱</span>
-              </div>
-            </>
           )}
           <ActionForm
             key={mode}
@@ -201,10 +156,11 @@ export function LoginForm({
               </button>
             )}
             {(mode === "password" || mode === "signup") && (
-              <label>
-                密码
+              <div className="password-field">
+                <label htmlFor="password">密码</label>
                 <input
-                  type="password"
+                  id="password"
+                  type={reveal ? "text" : "password"}
                   name="password"
                   autoComplete={
                     mode === "signup" ? "new-password" : "current-password"
@@ -215,7 +171,15 @@ export function LoginForm({
                   }
                   required
                 />
-              </label>
+                <button
+                  className="icon-button reveal"
+                  type="button"
+                  aria-label={reveal ? "隐藏密码" : "显示密码"}
+                  onClick={() => setReveal(!reveal)}
+                >
+                  {reveal ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
             )}
             {mode === "password" && (
               <button
@@ -231,25 +195,26 @@ export function LoginForm({
             <button className="email-switch" onClick={() => setMode("email")}>
               <Mail size={16} />
               使用邮箱验证码登录
-              <ArrowUpRight size={15} />
             </button>
           )}
           {invited && mode !== "signup" && (
             <p className="login-invite">
               第一次来？
-              <button className="text-button" onClick={() => setMode("signup")}>
+              <button
+                className="text-button"
+                onClick={() => {
+                  setReveal(false);
+                  setMode("signup");
+                }}
+              >
                 使用邀请创建账号
               </button>
             </p>
           )}
-          <div className="login-note">
-            <span className="status-dot" />
-            一个账号，进入获准使用的应用与自己的数据。
-          </div>
+          {mode === "password" && (
+            <ProviderOptions enabled={providers} next={next} />
+          )}
         </div>
-        <small className="login-copyright">
-          KURAGE ID / 一个账号，属于你的空间
-        </small>
       </section>
     </main>
   );
