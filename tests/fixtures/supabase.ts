@@ -226,20 +226,30 @@ const server = createServer(async (request, response) => {
       return;
     }
     const id = url.pathname.split("/")[5];
+    const blog = id === "blog";
+    const callback = blog
+      ? "http://127.0.0.1:3000/auth/sso/callback"
+      : "http://127.0.0.1:5173/auth/callback";
     if (url.pathname.endsWith("/consent") || id === "already") {
+      const outcome =
+        body.action === "deny" ? "error=access_denied" : "code=fixture-code";
       send({
-        redirect_url:
-          "http://127.0.0.1:5173/auth/callback?code=fixture-code&state=fixture-state",
+        redirect_url: `${callback}?${outcome}&state=fixture-state`,
       });
       return;
     }
     send({
       authorization_id: id,
-      redirect_uri: "http://127.0.0.1:5173/auth/callback",
+      redirect_uri: callback,
       client: {
-        id: id === "denied" ? "unknown-client" : "learn-client",
-        name: "LearnPath",
-        uri: "http://127.0.0.1:5173",
+        id:
+          id === "denied"
+            ? "unknown-client"
+            : blog
+              ? "blog-client"
+              : "learn-client",
+        name: blog ? "海月的小汤屋" : "LearnPath",
+        uri: new URL(callback).origin,
         logo_uri: "",
       },
       user: { id: info.id, email: info.email },

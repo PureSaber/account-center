@@ -114,7 +114,7 @@ select {
   font-size: 16px;
 }
 input::placeholder {
-  color: #687992;
+  color: #596c87;
 }
 input[readonly] {
   background: #f4f6fa;
@@ -775,6 +775,77 @@ body:has(dialog[open]) {
 .standalone .button {
   width: 100%;
 }
+.consent {
+  padding: 0;
+  gap: 0;
+  margin-block: clamp(20px, 8vh, 96px);
+  box-shadow: 0 16px 54px #142f7310;
+}
+.consent-banner {
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding: 26px clamp(18px, 5vw, 34px);
+  background: #122e71 url("/moon-bay.svg") right center / cover no-repeat;
+  color: white;
+}
+.consent-banner .brand {
+  display: flex;
+  margin: 0;
+  text-shadow: 0 1px 5px #122e71;
+}
+.consent-banner .brand small {
+  color: #dbe8ff;
+}
+.consent-body {
+  padding: clamp(18px, 5vw, 34px);
+}
+.consent-host,
+.consent-account,
+.consent li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+}
+.consent-host {
+  color: var(--muted);
+  margin-top: 4px;
+  gap: 4px;
+}
+.consent-account {
+  margin: 22px 0;
+  border-block: 1px solid var(--line);
+  padding-block: 8px;
+  flex-wrap: wrap;
+}
+.consent-account strong {
+  flex: 1 1 140px;
+}
+.consent-account form {
+  margin-left: auto;
+}
+.consent h2 {
+  font-size: 16px;
+}
+.consent ul {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 28px;
+  display: grid;
+  gap: 12px;
+}
+.consent li svg,
+.consent-account svg {
+  color: var(--blue);
+}
+.consent-actions {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 12px;
+}
+.consent-actions button {
+  min-height: 48px;
+  padding-inline: 6px;
+}
 .spin {
   animation: spin 1s linear infinite;
 }
@@ -798,15 +869,15 @@ body:has(dialog[open]) {
     url("/moon-bay.svg") right bottom / auto 55% no-repeat,
     #122e71;
 }
-.login-story .brand small,
-.login-story p {
+.login-story .brand small {
   color: #dbe8ff;
 }
 .login-story .brand svg {
   border: 1px solid #ffffff66;
   border-radius: 14px;
 }
-.login-story h1 {
+.login-slogan {
+  font-weight: 600;
   margin: clamp(56px, 12vh, 150px) 0 20px;
   font-size: clamp(36px, 3.6vw, 56px);
   line-height: 1.4;
@@ -822,12 +893,12 @@ body:has(dialog[open]) {
   width: min(100%, 400px);
   min-width: 0;
 }
-.login-panel h2 {
+.login-panel h1 {
   font-size: 32px;
   margin: 12px 0 6px;
 }
 .page-heading h1 span,
-.login-panel h2 span {
+.login-panel h1 span {
   color: var(--blue);
 }
 .login-panel .notice {
@@ -848,9 +919,11 @@ body:has(dialog[open]) {
   right: 3px;
   bottom: 2px;
 }
-.forgot {
-  align-self: flex-end;
-  margin: -14px 0;
+.password-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: -12px 0 -8px;
 }
 .login-fields .button,
 .email-switch,
@@ -871,7 +944,7 @@ body:has(dialog[open]) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-.social-buttons form:only-child {
+.social-buttons form:last-child:nth-child(odd) {
   grid-column: 1/-1;
 }
 .divider {
@@ -989,14 +1062,13 @@ body:has(dialog[open]) {
     background: #122e71 url("/moon-bay.svg") right center / auto 100% no-repeat;
     padding: 30px clamp(18px, 6vw, 60px);
   }
-  .login-story h1,
-  .login-story p {
+  .login-slogan {
     display: none;
   }
   .login-panel {
     padding: 20px clamp(20px, 6vw, 52px) 36px;
   }
-  .login-panel h2 {
+  .login-panel h1 {
     font-size: 27px;
   }
   .app-grid {
@@ -1112,6 +1184,12 @@ body:has(dialog[open]) {
   }
 }
 @media (max-width: 560px) {
+  .consent-banner {
+    background-image:
+      linear-gradient(90deg, #122e71 10%, #122e71cc 36%, transparent 70%),
+      url("/moon-bay.svg");
+    background-position: 84% center;
+  }
   .passport {
     background-image:
       linear-gradient(90deg, #132e73 0%, #153884d9 30%, transparent 72%),

@@ -30,6 +30,7 @@ export function LoginForm({
   >("password");
   const [email, setEmail] = useState("");
   const [reveal, setReveal] = useState(false);
+  const appLogin = next.startsWith("/oauth/consent?");
   async function sendCode(state: ActionState, form: FormData) {
     const result = await emailLinkAction(state, form);
     if (result.success) setMode("verify");
@@ -56,12 +57,11 @@ export function LoginForm({
     <main className="login-page">
       <section className="login-story">
         <Brand />
-        <h1>
+        <p className="login-slogan">
           一个账号，
           <br />
           连接你的应用。
-        </h1>
-        <p>仅对空间所有者和受邀成员开放</p>
+        </p>
       </section>
       <section className="login-panel">
         <div className="login-panel-inner">
@@ -77,22 +77,24 @@ export function LoginForm({
               返回登录
             </button>
           )}
-          <h2>
+          <h1>
             {titles[mode]}
             <span>。</span>
-          </h2>
+          </h1>
           <p className="muted">
             {mode === "signup"
-              ? "使用收到邀请的邮箱，开始你的个人空间。"
+              ? "请使用收到邀请的邮箱注册。"
               : mode === "reset"
-                ? "我们会发送一封邮件，帮助你重新设置密码。"
+                ? "输入账号邮箱，接收密码重置链接。"
                 : mode === "verify"
                   ? `验证码已发送至 ${email}。`
                   : mode === "email"
                     ? "我们会向你的邮箱发送一次性验证码。"
-                    : invited
-                      ? "请使用收到邀请的邮箱登录。"
-                      : "登录海月通行证，进入个人空间。"}
+                    : appLogin
+                      ? "登录海月通行证，继续访问刚才的应用。"
+                      : invited
+                        ? "请使用收到邀请的邮箱登录。"
+                        : "请使用空间所有者或受邀成员的账号登录。"}
           </p>
           {callbackError && mode === "password" && (
             <p className="notice error" role="alert">
@@ -106,7 +108,9 @@ export function LoginForm({
             action={action}
             submit={
               mode === "password"
-                ? "进入个人空间 →"
+                ? appLogin
+                  ? "登录并继续"
+                  : "进入个人空间"
                 : mode === "signup"
                   ? "创建账号"
                   : mode === "verify"
@@ -118,24 +122,28 @@ export function LoginForm({
             className="stack login-fields"
           >
             <input type="hidden" name="next" value={next} />
-            <label>
-              邮箱地址
-              <input
-                type="email"
-                name="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                value={email}
-                readOnly={mode === "verify"}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-              />
-            </label>
+            {mode === "verify" ? (
+              <input type="hidden" name="email" value={email} />
+            ) : (
+              <label>
+                邮箱地址
+                <input
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                />
+              </label>
+            )}
             {mode === "verify" && (
               <label>
                 邮箱验证码
                 <input
                   name="token"
+                  autoFocus
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   pattern="[0-9]{6,8}"
@@ -152,12 +160,23 @@ export function LoginForm({
                 type="button"
                 onClick={() => setMode("email")}
               >
-                重新获取验证码
+                修改邮箱或重新发送
               </button>
             )}
             {(mode === "password" || mode === "signup") && (
               <div className="password-field">
-                <label htmlFor="password">密码</label>
+                <div className="password-heading">
+                  <label htmlFor="password">密码</label>
+                  {mode === "password" && (
+                    <button
+                      className="text-button"
+                      type="button"
+                      onClick={() => setMode("reset")}
+                    >
+                      忘记密码？
+                    </button>
+                  )}
+                </div>
                 <input
                   id="password"
                   type={reveal ? "text" : "password"}
@@ -180,15 +199,6 @@ export function LoginForm({
                   {reveal ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
-            )}
-            {mode === "password" && (
-              <button
-                className="text-button forgot"
-                type="button"
-                onClick={() => setMode("reset")}
-              >
-                忘记密码？
-              </button>
             )}
           </ActionForm>
           {mode === "password" && (

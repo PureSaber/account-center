@@ -10,6 +10,9 @@ export async function consentAction(
   form: FormData,
 ): Promise<ActionState> {
   const id = String(form.get("authorization_id") || "");
+  const decision = form.get("decision");
+  if (decision !== "approve" && decision !== "deny")
+    return { error: "请选择是否授权。" };
   const { data: center } = await dashboard();
   if (!center.member)
     return { error: "当前账号没有访问权限，请接受邀请或重新登录。" };
@@ -31,7 +34,7 @@ export async function consentAction(
     if (!app || !authorizedCallback(authorization.redirect_uri, [app]))
       return { error: "当前账号未获准使用这个应用。" };
     const result =
-      form.get("decision") === "deny"
+      decision === "deny"
         ? await client.auth.oauth.denyAuthorization(id, {
             skipBrowserRedirect: true,
           })

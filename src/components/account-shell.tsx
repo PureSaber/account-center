@@ -181,15 +181,6 @@ export function AccountShell({
                   onChange={(event) => setSearch(event.target.value)}
                 />
               </label>
-              {owner && (
-                <button
-                  className="button secondary"
-                  onClick={() => nav("settings")}
-                >
-                  <Settings2 size={16} />
-                  管理应用
-                </button>
-              )}
             </>
           )}
           {view === "members" && (

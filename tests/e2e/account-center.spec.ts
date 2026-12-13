@@ -50,6 +50,8 @@ test("邮箱验证码登录保留原返回页面，错误验证码可重试", as
   await expect(
     page.getByRole("heading", { name: "输入邮箱验证码。" }),
   ).toBeVisible();
+  await expect(page.getByLabel("邮箱验证码")).toBeFocused();
+  await expect(page.getByLabel("邮箱地址")).toHaveCount(0);
   await page.getByLabel("邮箱验证码").fill("000000");
   await page.getByRole("button", { name: "验证并登录" }).click();
   await expect(
@@ -211,5 +213,53 @@ test("授权页核验应用，批准后通过授权码返回应用", async ({ pa
   await page.getByRole("button", { name: "同意并继续" }).click();
   await expect(page).toHaveURL(
     /auth\/callback\?code=fixture-code&state=fixture-state/,
+  );
+});
+
+test("博客授权展示账号与权限，切换账号保留请求，拒绝后返回博客", async ({
+  page,
+}) => {
+  await page.route("http://127.0.0.1:3000/auth/sso/callback**", (route) =>
+    route.fulfill({ body: "Blog callback received" }),
+  );
+  await page.goto("/oauth/consent?authorization_id=blog");
+  await expect(page.getByRole("button", { name: "登录并继续" })).toBeVisible();
+  await page.screenshot({
+    path: "test-results/app-login.png",
+    caret: "initial",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "GitHub" }).click();
+  await expect(
+    page.getByRole("heading", { name: "进入海月的小汤屋" }),
+  ).toBeVisible();
+  await expect(page.getByText("owner@example.test")).toBeVisible();
+  await expect(page.getByText("127.0.0.1:3000")).toBeVisible();
+  await expect(page.getByRole("listitem")).toHaveText([
+    "用唯一账号标识确认你的身份",
+    "读取邮箱地址和验证状态",
+    "读取昵称、头像等个人资料",
+  ]);
+  await page.screenshot({
+    path: "test-results/consent.png",
+    caret: "initial",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 320, height: 740 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await page.screenshot({
+    path: "test-results/consent-mobile.png",
+    caret: "initial",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "换个账号登录" }).click();
+  await expect(page.getByRole("button", { name: "登录并继续" })).toBeVisible();
+  await page.getByRole("button", { name: "Google" }).click();
+  await expect(page).toHaveURL(/oauth\/consent\?authorization_id=blog$/);
+  await page.getByRole("button", { name: "暂不授权" }).click();
+  await expect(page).toHaveURL(
+    /auth\/sso\/callback\?error=access_denied&state=fixture-state/,
   );
 });
