@@ -574,6 +574,56 @@ input[type="checkbox"] {
   font-size: 16px;
   margin: 20px 0 10px;
 }
+.bound-state {
+  font-size: 12px;
+  color: #0b7054;
+  margin-left: 8px;
+}
+.destructive {
+  min-width: 44px;
+  flex-shrink: 0;
+  color: #ad3328;
+}
+.destructive:disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+  opacity: 1;
+  text-decoration: none;
+}
+.confirm-buttons,
+.grant-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.confirm-buttons {
+  justify-content: flex-end;
+}
+.danger {
+  background: #af3026;
+  color: white;
+}
+.danger:hover {
+  background: #90261d;
+}
+.grant-row + .grant-row {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.grant-row ul {
+  padding-left: 20px;
+  margin: 12px 0;
+  font-size: 14px;
+  line-height: 1.85;
+}
+.grant-row li::marker {
+  color: var(--blue);
+}
+.grant-row small {
+  color: var(--muted);
+}
 .provider-row,
 .device-row,
 .invite-row,

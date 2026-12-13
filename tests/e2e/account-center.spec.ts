@@ -263,3 +263,59 @@ test("博客授权展示账号与权限，切换账号保留请求，拒绝后�
     /auth\/sso\/callback\?error=access_denied&state=fixture-state/,
   );
 });
+
+test("解绑指定账号，撤销博客授权后仍保留应用角色，可再次授权", async ({
+  page,
+}) => {
+  await page.route("http://127.0.0.1:3000/auth/sso/callback**", (route) =>
+    route.fulfill({ body: "Blog callback received" }),
+  );
+  await page.goto("/oauth/consent?authorization_id=blog");
+  await page.getByRole("button", { name: "GitLab", exact: true }).click();
+  const approve = async () => {
+    await page.getByRole("button", { name: "同意并继续" }).click();
+    await expect(page).toHaveURL(/sso\/callback\?code=fixture-code/);
+    await page.goto("/?view=security");
+  };
+  await approve();
+  const apps = page.getByRole("region", { name: "已授权应用" });
+  const revoke = apps.getByRole("button", { name: "撤销授权 海月的小汤屋" });
+  const unlink = page.getByRole("button", { name: /解绑 GitLab/ });
+  const dialog = page.getByRole("dialog");
+  await expect(unlink).toBeEnabled();
+  await expect(apps).toContainText("读取邮箱地址和验证状态");
+  await expect(apps).toContainText("127.0.0.1:3000");
+  await page.screenshot({
+    path: "test-results/security-grants.png",
+    caret: "initial",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 320, height: 740 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await unlink.click();
+  await expect(dialog).toContainText("gitlab@example.test");
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await expect(unlink).toBeFocused();
+  await unlink.click();
+  await dialog.getByRole("button", { name: "确认解绑" }).click();
+  await expect(page.getByRole("button", { name: /绑定 GitLab/ })).toBeVisible();
+  await page.reload();
+  await expect(unlink).toHaveCount(0);
+  await revoke.click();
+  await page.keyboard.press("Escape");
+  await expect(revoke).toBeFocused();
+  await revoke.click();
+  await dialog.getByRole("button", { name: "确认撤销" }).click();
+  await expect(revoke).toHaveCount(0);
+  await page.reload();
+  await expect(revoke).toHaveCount(0);
+  await page.getByRole("button", { name: "我的应用", exact: true }).click();
+  await expect(
+    page.getByRole("article").filter({ hasText: "海月的小汤屋" }),
+  ).toContainText("应用管理员");
+  await page.goto("/oauth/consent?authorization_id=blog");
+  await approve();
+  await expect(revoke).toBeVisible();
+});

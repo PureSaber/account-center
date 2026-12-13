@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enabledProviders } from "../src/lib/providers";
+import { enabledProviders, linkedAccounts } from "../src/lib/providers";
 import {
   applicationUrl,
   emailAddress,
@@ -7,6 +7,42 @@ import {
   opaqueToken,
 } from "../src/lib/validation";
 describe("登录跳转和邀请输入", () => {
+  it("解绑只认可已验证的邮箱或启用的其他登录方式", () => {
+    const identity = (provider: string) => ({
+      provider,
+      user_id: "user",
+      id: "remote",
+      identity_id: provider + "-id",
+    });
+    const user = {
+      identities: [identity("google")],
+      email: "a@example.test",
+      email_confirmed_at: "2026-12-13",
+    };
+    expect(
+      linkedAccounts(user, { providers: ["google"], email: true })[0].canUnlink,
+    ).toBe(false);
+    user.identities.push(identity("github"));
+    expect(
+      linkedAccounts(user, { providers: ["google"], email: false }).map(
+        (item) => item.canUnlink,
+      ),
+    ).toEqual([false, true]);
+    user.identities.push(identity("email"));
+    expect(
+      linkedAccounts(user, { providers: [], email: true })[0].canUnlink,
+    ).toBe(true);
+    expect(
+      linkedAccounts(
+        { ...user, email_confirmed_at: undefined },
+        { providers: [], email: true },
+      )[0].canUnlink,
+    ).toBe(false);
+    expect(linkedAccounts(user, null)[0].canUnlink).toBe(false);
+    expect(
+      linkedAccounts(user, { providers: [], email: false })[0].canUnlink,
+    ).toBe(false);
+  });
   it("只展示明确启用的受支持登录方式，区分未启用和配置不可用", () => {
     expect(
       enabledProviders({

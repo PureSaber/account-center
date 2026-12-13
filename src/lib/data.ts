@@ -16,5 +16,5 @@ export async function dashboard() {
   const { supabase, user } = await viewer();
   const { data, error } = await supabase.rpc("ac_dashboard");
   if (error) throw new Error(`读取账号中心失败：${error.message}`);
-  return { user, data: data as Dashboard };
+  return { user, supabase, data: data as Dashboard };
 }

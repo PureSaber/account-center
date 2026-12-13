@@ -2,7 +2,9 @@ import { Brand } from "@/components/brand";
 import Link from "next/link";
 import { AccountShell } from "@/components/account-shell";
 import { dashboard } from "@/lib/data";
-import { authProviders } from "@/lib/supabase/server";
+import { loginSettings } from "@/lib/supabase/server";
+import { linkedAccounts } from "@/lib/providers";
+import { appGrants } from "@/lib/supabase/grants";
 import { signoutAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +13,7 @@ export default async function Home({
 }: {
   searchParams: Promise<{ view?: string; error?: string; linked?: string }>;
 }) {
-  const { user, data } = await dashboard();
+  const { user, supabase, data } = await dashboard();
   if (!data.member)
     return (
       <main className="standalone">
@@ -30,14 +32,19 @@ export default async function Home({
       </main>
     );
   const params = await searchParams;
+  const [settings, grants] =
+    params.view === "security"
+      ? await Promise.all([loginSettings(), appGrants(supabase, data.apps)])
+      : [null, null];
   return (
     <AccountShell
       key={params.view || "apps"}
-      linked={user.identities?.map(({ provider }) => provider) ?? []}
+      linked={linkedAccounts(user, settings)}
+      grants={grants}
       verified={!!user.email_confirmed_at}
       feedback={{ error: params.error, linked: params.linked }}
       data={data}
-      providers={params.view === "security" ? await authProviders() : null}
+      providers={settings?.providers ?? null}
       initialView={params.view || "apps"}
     />
   );

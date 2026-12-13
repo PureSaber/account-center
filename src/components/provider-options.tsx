@@ -3,9 +3,12 @@ import discord from "simple-icons/icons/discord.svg";
 import github from "simple-icons/icons/github.svg";
 import gitlab from "simple-icons/icons/gitlab.svg";
 import google from "simple-icons/icons/google.svg";
-import { Check } from "lucide-react";
 import { providerAction } from "@/app/actions";
-import { providers, type LoginProvider } from "@/lib/providers";
+import {
+  providers,
+  type LinkedAccount,
+  type LoginProvider,
+} from "@/lib/providers";
 import { Submit } from "./forms";
 
 const icons = {
@@ -20,18 +23,24 @@ export function ProviderOptions({
   next,
   linked,
   feedback,
+  onUnlink,
 }: {
   enabled: LoginProvider[] | null;
   next?: string;
-  linked?: string[];
+  linked?: LinkedAccount[];
+  onUnlink?: (account: LinkedAccount, title: string) => void;
   feedback?: { error?: string; linked?: string };
 }) {
   const [state, action, pending] = useActionState(providerAction, {});
   const visible = providers.filter(
-    (provider) => enabled?.includes(provider) || linked?.includes(provider),
+    (provider) =>
+      enabled?.includes(provider) ||
+      linked?.some((item) => item.provider === provider),
   );
   const success = visible.find(
-    (provider) => feedback?.linked === provider && linked?.includes(provider),
+    (provider) =>
+      feedback?.linked === provider &&
+      linked?.some((item) => item.provider === provider),
   );
   const error =
     state.error ||
@@ -40,7 +49,7 @@ export function ProviderOptions({
       : feedback?.error
         ? "绑定未完成，请重新授权。"
         : null);
-  if (!enabled)
+  if (!enabled && !linked?.length)
     return (
       <p className="notice error" role="alert">
         第三方登录方式暂时无法加载，请稍后刷新。
@@ -82,7 +91,37 @@ export function ProviderOptions({
               }}
             />
           );
-          const bound = linked?.includes(provider);
+          const bound = linked?.filter((item) => item.provider === provider);
+          if (bound?.length)
+            return bound.map((account) => (
+              <div key={account.id} className="provider-row">
+                <span className="provider-icon">{mark}</span>
+                <div>
+                  <strong>{icon.title}</strong>
+                  <span className="bound-state">已绑定</span>
+                  <p>{account.label}</p>
+                  {enabled && !enabled.includes(provider) && (
+                    <p>此方式已停用</p>
+                  )}
+                  {!account.canUnlink && (
+                    <p>
+                      {enabled
+                        ? "请先添加另一种登录方式"
+                        : "无法核对登录方式，请刷新"}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="text-button destructive"
+                  disabled={!account.canUnlink || pending}
+                  aria-label={`解绑 ${icon.title} ${account.label}`}
+                  onClick={() => onUnlink?.(account, icon.title)}
+                >
+                  解绑
+                </button>
+              </div>
+            ));
           return (
             <form
               key={provider}
@@ -95,18 +134,11 @@ export function ProviderOptions({
                   <input type="hidden" name="link" value="true" />
                   <span className="provider-icon">{mark}</span>
                   <strong>{icon.title}</strong>
-                  {bound ? (
-                    <span className="pill green">
-                      <Check size={14} />
-                      已绑定{!enabled.includes(provider) && " · 登录已停用"}
+                  <Submit className="button secondary" disabled={pending}>
+                    <span>
+                      绑定<span className="sr-only"> {icon.title} </span>账号
                     </span>
-                  ) : (
-                    <Submit className="button secondary" disabled={pending}>
-                      <span>
-                        绑定<span className="sr-only"> {icon.title} </span>账号
-                      </span>
-                    </Submit>
-                  )}
+                  </Submit>
                 </>
               ) : (
                 <>

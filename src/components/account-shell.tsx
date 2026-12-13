@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -21,7 +21,6 @@ import {
   ShieldCheck,
   UserRound,
   Users,
-  X,
 } from "lucide-react";
 import type { CenterApp, Dashboard } from "@/lib/types";
 import {
@@ -32,6 +31,7 @@ import {
   signoutAction,
 } from "@/app/actions";
 import { ActionForm, CopyButton } from "./forms";
+import { Modal } from "./modal";
 import { Brand } from "./brand";
 import { Security, type SignInDetails } from "./security";
 
@@ -112,9 +112,7 @@ export function AccountShell({
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
   );
-  const bindings = auth.linked.filter(
-    (provider) => provider !== "email" && provider !== "phone",
-  ).length;
+  const bindings = auth.linked.length;
   return (
     <div className="workspace">
       <aside className="sidebar">
@@ -345,7 +343,12 @@ export function AccountShell({
           </div>
         )}
         {view === "security" && (
-          <Security email={member.email} sessions={data.sessions} {...auth} />
+          <Security
+            accountId={member.user_id}
+            email={member.email}
+            sessions={data.sessions}
+            {...auth}
+          />
         )}
         {view === "members" && owner && (
           <>
@@ -782,51 +785,5 @@ export function AccountShell({
         </Modal>
       )}
     </div>
-  );
-}
-function Modal({
-  title,
-  subtitle,
-  children,
-  onClose,
-}: {
-  title: string;
-  subtitle: string;
-  children: React.ReactNode;
-  onClose: () => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const element = dialog.current!;
-    const trigger = document.activeElement;
-    element.showModal();
-    return () => {
-      element.close();
-      if (trigger instanceof HTMLElement) trigger.focus();
-    };
-  }, []);
-  return (
-    <dialog
-      ref={dialog}
-      className="modal"
-      aria-label={title}
-      onCancel={onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div>
-        <button
-          className="modal-close icon-button"
-          aria-label="关闭弹窗"
-          onClick={onClose}
-        >
-          <X size={20} />
-        </button>
-        <h2>{title}</h2>
-        <p className="muted">{subtitle}</p>
-        {children}
-      </div>
-    </dialog>
   );
 }

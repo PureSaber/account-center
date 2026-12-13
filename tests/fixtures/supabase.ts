@@ -7,7 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 const db = new PGlite();
 await db.exec(`create role anon; create role authenticated; create schema auth; grant usage on schema auth to anon,authenticated;
 create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
-create table auth.sessions(id uuid primary key,user_id uuid,created_at timestamptz default now(),refreshed_at timestamptz,user_agent text);
+create table auth.sessions(id uuid primary key,user_id uuid,oauth_client_id text,created_at timestamptz default now(),refreshed_at timestamptz,user_agent text);
 create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)$$;
 create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;`);
 const migrations = new URL("../../supabase/migrations/", import.meta.url);
@@ -39,6 +39,7 @@ const grants = new Map<
   { email: string; provider: string; challenge: string }
 >();
 const identities = new Map<string, Set<string>>();
+const authorizedApps = new Map<string, Map<string, string>>();
 let queue: Promise<unknown> = Promise.resolve();
 function user(info: Token) {
   return {
@@ -53,11 +54,14 @@ function user(info: Token) {
     identities: [
       ...Array.from(identities.get(info.email) ?? [], (provider) => ({
         id: info.id,
+        identity_id: info.id + "-" + provider,
+        identity_data: { email: provider + "@example.test" },
         provider,
         user_id: info.id,
       })),
       {
         id: info.id,
+        identity_id: info.id + "-email",
         user_id: info.id,
         provider: "email",
         identity_data: { email: info.email },
@@ -206,6 +210,45 @@ const server = createServer(async (request, response) => {
     });
     return;
   }
+  if (
+    url.pathname.startsWith("/auth/v1/user/identities/") &&
+    request.method === "DELETE"
+  ) {
+    const provider =
+      info &&
+      user(info).identities.find(
+        (identity) => identity.identity_id === url.pathname.split("/").pop(),
+      )?.provider;
+    if (!info || !provider || !identities.get(info.email)?.delete(provider)) {
+      send({ message: "Identity not found" }, 404);
+      return;
+    }
+    send({});
+    return;
+  }
+  if (url.pathname === "/auth/v1/user/oauth/grants") {
+    if (!info) {
+      send({ message: "Login required" }, 401);
+      return;
+    }
+    const apps = authorizedApps.get(info.id) ?? new Map<string, string>();
+    if (request.method === "DELETE") {
+      if (!apps.delete(url.searchParams.get("client_id") ?? "")) {
+        send({ message: "Grant not found" }, 404);
+        return;
+      }
+      response.writeHead(204).end();
+      return;
+    }
+    send(
+      Array.from(apps, ([id, granted_at]) => ({
+        client: { id, name: id, uri: "", logo_uri: "" },
+        scopes: ["openid", "email", "profile"],
+        granted_at,
+      })),
+    );
+    return;
+  }
   if (url.pathname === "/auth/v1/user") {
     if (!info) {
       send({ message: "Invalid JWT", code: "bad_jwt" }, 401);
@@ -231,6 +274,14 @@ const server = createServer(async (request, response) => {
       ? "http://127.0.0.1:3000/auth/sso/callback"
       : "http://127.0.0.1:5173/auth/callback";
     if (url.pathname.endsWith("/consent") || id === "already") {
+      if (body.action === "approve") {
+        const apps = authorizedApps.get(info.id) ?? new Map<string, string>();
+        apps.set(
+          blog ? "blog-client" : "learn-client",
+          new Date().toISOString(),
+        );
+        authorizedApps.set(info.id, apps);
+      }
       const outcome =
         body.action === "deny" ? "error=access_denied" : "code=fixture-code";
       send({

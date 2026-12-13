@@ -2,7 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { authConfig } from "../config";
-import { enabledProviders } from "../providers";
+import { enabledProviders, type LoginSettings } from "../providers";
 
 export async function supabaseServer() {
   const jar = await cookies();
@@ -21,16 +21,27 @@ export async function supabaseServer() {
     },
   });
 }
-export async function authProviders() {
+export async function loginSettings(
+  fresh = false,
+): Promise<LoginSettings | null> {
   const { url, key } = authConfig();
   try {
     const response = await fetch(`${url}/auth/v1/settings`, {
       headers: { apikey: key },
-      next: { revalidate: 60 },
+      next: { revalidate: fresh ? 0 : 60 },
       signal: AbortSignal.timeout(4000),
     });
-    return response.ok ? enabledProviders(await response.json()) : null;
+    if (!response.ok) return null;
+    const settings = await response.json();
+    const providers = enabledProviders(settings);
+    return providers
+      ? { providers, email: settings.external.email === true }
+      : null;
   } catch {
     return null;
   }
+}
+
+export async function authProviders() {
+  return (await loginSettings())?.providers ?? null;
 }

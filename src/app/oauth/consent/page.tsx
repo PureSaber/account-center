@@ -3,17 +3,10 @@ import { ArrowUpRight, Check, UserRound } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { viewer } from "@/lib/data";
-import { authorizedCallback } from "@/lib/oauth";
+import { authorizedCallback, scopeDescription } from "@/lib/oauth";
 import type { Dashboard } from "@/lib/types";
 import { ConsentForm } from "./consent-form";
 import { signoutAction } from "@/app/actions";
-
-const scopeLabels = new Map([
-  ["openid", "用唯一账号标识确认你的身份"],
-  ["email", "读取邮箱地址和验证状态"],
-  ["profile", "读取昵称、头像等个人资料"],
-  ["phone", "读取手机号码和验证状态"],
-]);
 
 export default async function Consent({
   searchParams,
@@ -119,7 +112,7 @@ export default async function Consent({
               {scopes.map((scope) => (
                 <li key={scope}>
                   <Check size={17} aria-hidden="true" />
-                  {scopeLabels.get(scope) ?? scope}
+                  {scopeDescription(scope)}
                 </li>
               ))}
             </ul>

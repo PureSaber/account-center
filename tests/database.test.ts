@@ -45,7 +45,7 @@ beforeAll(async () => {
     create role anon; create role authenticated;
     create schema auth; grant usage on schema auth to anon,authenticated;
     create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
-    create table auth.sessions(id uuid primary key,user_id uuid references auth.users(id),created_at timestamptz default now(),refreshed_at timestamptz,user_agent text);
+    create table auth.sessions(id uuid primary key,user_id uuid references auth.users(id),oauth_client_id text,created_at timestamptz default now(),refreshed_at timestamptz,user_agent text);
     create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)$$;
     create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;
   `);
@@ -211,7 +211,40 @@ describe("邀请与应用权限真实SQL", () => {
       ]),
     ).rejects.toThrow("无效应用");
   });
+  it("撤销授权删除应用会话后，旧令牌立即失去访问，原成员角色仍保留", async () => {
+    await db.exec(
+      "update public.ac_applications set oauth_client_id='blog-client' where id='blog'",
+    );
+    const role = () =>
+      asUser(owner, "select public.ac_app_role('blog') as role", [], session, {
+        client_id: "blog-client",
+      });
+    await db.query(
+      "update auth.sessions set oauth_client_id='blog-client' where id=$1",
+      [session],
+    );
+    expect(await role()).toEqual([{ role: null }]);
+    await db.query(
+      "update auth.sessions set user_id=$1, oauth_client_id='other-client' where id=$2",
+      [owner, session],
+    );
+    expect(await role()).toEqual([{ role: null }]);
+    await db.query(
+      "update auth.sessions set oauth_client_id='blog-client' where id=$1",
+      [session],
+    );
+    expect(await role()).toEqual([{ role: "admin" }]);
+    await db.query("delete from auth.sessions where id=$1", [session]);
+    expect(await role()).toEqual([{ role: null }]);
+    expect(
+      await asUser(owner, "select public.ac_app_role('blog') as role"),
+    ).toEqual([{ role: "admin" }]);
+  });
   it("应用令牌只访问对应应用，不能管理账号中心", async () => {
+    await db.query(
+      "update auth.sessions set user_id=$1, oauth_client_id='learn-client' where id=$2",
+      [owner, session],
+    );
     await db.exec(
       "update public.ac_applications set oauth_client_id='learn-client' where id='learnpath'",
     );
