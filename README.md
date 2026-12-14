@@ -2,7 +2,7 @@
 
 面向所有者与受邀用户的私人应用账号中心。Supabase提供身份认证，账号中心管理应用、邀请和访问权限，业务数据继续保存在各应用。
 
-**海月通行证已上线，博客已接入。** 已在[海月通行证](https://kurage-id-puresaber.vercel.app)验证邮箱验证码登录和 GitHub 绑定。从博客使用 GitHub 重新登录后，可正常访问[博客管理面板](https://kurage.space/admin)。详见[验收记录](docs/verification.md)。
+**海月通行证已上线，博客已接入。** 已在[海月通行证](https://kurage-id-puresaber.vercel.app)验证邮箱验证码登录、GitHub 和 Google 绑定。从博客分别使用 GitHub 和 Google 重新登录后，均可正常访问[博客管理面板](https://kurage.space/admin)。详见[验收记录](docs/verification.md)。
 
 ## 当前实现
 
@@ -81,7 +81,7 @@ npm run test:e2e
 - [x] 博客接入、真实授权回跳与管理员身份验收。
 - [ ] LearnPath业务代码接入与跨站登录验收。
 - [x] GitHub 真实登录、已有账号绑定和博客回跳验收。
-- [ ] Google 真实登录、已有账号绑定和博客回跳验收。
+- [x] Google 真实登录、已有账号绑定和博客回跳验收。
 - [ ] Discord、GitLab 按需启用后分别验证登录和绑定。
 - [ ] 头像设置。
 - [ ] 账号中心自定义域名。
