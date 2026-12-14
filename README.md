@@ -40,6 +40,12 @@ values ('已有Supabase用户的UUID','显示名称','owner');
 
 后续成员通过邀请加入。所有者身份来自数据库，用户可编辑的metadata不参与权限判断。
 
+## 第三方登录（可选）
+
+保留邮箱登录，按需在 Supabase Auth 的 **Sign In / Providers** 启用 GitHub 或 Google。已有成员先用原账号进入“登录与安全”绑定。登录页会根据配置显示按钮，设置缓存 60 秒，无需修改前端或重新部署。
+
+按[第三方登录配置与验收](docs/auth-ui.md#开启第三方登录)登记回调地址并开启手动绑定。第三方登录的 Client Secret 只填入 Supabase 对应提供方的配置，仓库和前端环境变量均无需保存。
+
 ## 完成跨应用登录
 
 1. 给账号中心部署HTTPS地址，设置`NEXT_PUBLIC_SITE_URL`。
@@ -74,7 +80,9 @@ npm run test:e2e
 - [x] 生产环境OAuth Server配置与博客客户端注册。
 - [x] 博客接入、真实授权回跳与管理员身份验收。
 - [ ] LearnPath业务代码接入与跨站登录验收。
-- [ ] Google、GitHub、Discord、GitLab 真实登录与账号绑定验收。
+- [ ] GitHub 真实登录、已有账号绑定和博客回跳验收。
+- [ ] Google 真实登录、已有账号绑定和博客回跳验收。
+- [ ] Discord、GitLab 按需启用后分别验证登录和绑定。
 - [ ] 头像设置。
 - [ ] 账号中心自定义域名。
 

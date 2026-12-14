@@ -30,11 +30,29 @@
 
 ## 开启第三方登录
 
-1. 分别按 Supabase 的 [Google](https://supabase.com/docs/guides/auth/social-login/auth-google)、[GitHub](https://supabase.com/docs/guides/auth/social-login/auth-github)、[Discord](https://supabase.com/docs/guides/auth/social-login/auth-discord)、[GitLab](https://supabase.com/docs/guides/auth/social-login/auth-gitlab) 指南创建 OAuth 应用。**第三方控制台**的回调填写 Supabase 面板提供的地址，通常为 `https://<project-ref>.supabase.co/auth/v1/callback`。
-2. 在 Supabase Auth 的 Sign In / Providers 中填入对应 Client ID 和 Secret，启用需要的认证源。密钥只保存在 Supabase。账号中心读取 `/auth/v1/settings` 的 `external`，缓存 60 秒。
-3. **Supabase URL Configuration** 中登记账号中心的 `<NEXT_PUBLIC_SITE_URL>/auth/callback`，确保带 `next` 和 `link` 参数的回跳也能匹配。测试和生产分别登记，限制到实际使用的源与路径。这里不是业务应用的 OIDC 回调。
-4. 如需在登录后主动绑定其他身份，开启 [Manual Linking](https://supabase.com/docs/guides/auth/auth-identity-linking)。先用原账号登录，在“登录与安全”绑定，重新登录后核对个人资料中的用户 ID 和应用权限。
+### 回调地址填在哪里
+
+| 设置位置 | 填写内容 | 用途 |
+| --- | --- | --- |
+| GitHub 的 Redirect URI 或 Google 的 Authorized redirect URIs | 从 Supabase 对应提供方页面复制，通常为 `https://<project-ref>.supabase.co/auth/v1/callback` | 第三方将认证结果交给 Supabase |
+| Supabase Auth → URL Configuration → Redirect URLs | `<NEXT_PUBLIC_SITE_URL>/auth/callback` | Supabase 将用户带回账号中心 |
+| Supabase OAuth Server → 博客客户端 | `https://kurage.space/auth/sso/callback` | 账号中心授权后返回博客，详见[应用接入](integrations.md) |
+
+Site URL 与账号中心部署地址保持一致。登录回跳携带 `next`，绑定时还会携带 `link`。按[回调白名单说明](https://supabase.com/docs/guides/auth/redirect-urls)核对完整流程，生产和本机分别登记，仅允许实际使用的域名与路径。
+
+### 注册和启用
+
+1. **GitHub** · 在 [OAuth Apps](https://github.com/settings/developers) 创建应用。主页填写账号中心网址，Redirect URI 填写表中第一行的地址，关闭通配符和设备授权。注册后生成 Client Secret。参见 [GitHub 配置指南](https://supabase.com/docs/guides/auth/social-sign-in/auth-github)。
+2. **Google** · 在 [Google Auth Platform](https://console.cloud.google.com/auth/clients) 配置应用名称、支持邮箱和受众，创建 Web 应用客户端。JavaScript 来源填写账号中心的源地址，重定向 URI 填写表中第一行的地址。登录只需基本身份、邮箱和个人资料。参见 [Google 配置指南](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)。
+3. **Supabase** · 在 Authentication → Sign In / Providers 分别填入提供方的 Client ID 和 Client Secret，启用并保存。密钥仅填入对应的提供方配置，不写入代码、文档、截图或 `NEXT_PUBLIC_*`。开启 [Manual Linking](https://supabase.com/docs/guides/auth/auth-identity-linking) 以支持已有成员主动绑定。
+4. **页面更新** · 账号中心读取 `/auth/v1/settings` 的 `external`，缓存 60 秒。刷新登录页和“登录与安全”检查入口，无需重新部署。[Discord](https://supabase.com/docs/guides/auth/social-sign-in/auth-discord) 和 [GitLab](https://supabase.com/docs/guides/auth/social-sign-in/auth-gitlab) 可按需单独启用。
 
 ## 验收
 
-`npm run test:e2e` 启动本地模拟服务，验证授权码及 PKCE、登录返回目标、绑定、取消、邀请码、成员权限与手机布局。真实环境还需逐个验证授权同意页、拒绝授权、提供方邮箱状态和回调白名单。
+`npm run test:e2e` 启动本地模拟服务，验证授权码及 PKCE、登录返回目标、绑定、取消、邀请码、成员权限与手机布局。每个提供方还需独立完成线上验收。
+
+1. 用原有邮箱登录，在“个人资料”核对用户 ID 和当前应用权限，再到“登录与安全”选择绑定。检查授权页显示的应用和第三方账号，确认后应回到安全页并显示绑定身份。
+2. 在独立浏览器会话中从博客发起登录，选择该提供方。确认能返回博客，且通行证用户 ID、成员角色和博客权限保持不变。
+3. 验证取消授权后能返回并重试。解绑测试使用另有可用登录方式的测试账号，确认解绑后仍可用原邮箱登录。
+
+若出现回调地址不匹配，先核对第一行的 Supabase 回调。若回到首页却丢失绑定或博客登录目标，检查第二行的白名单和 `NEXT_PUBLIC_SITE_URL`。若登录成功但没有应用入口，核对成员身份与应用授权。
