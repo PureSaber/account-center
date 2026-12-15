@@ -40,6 +40,13 @@
 - 退出通行证，从博客重新选择 Google 登录，成功返回首页并打开管理面板，评论管理和友链申请可见。
 - 生产数据库确认邮箱、GitHub 和 Google 关联同一位所有者，新博客会话属于该账号，博客角色仍为 `admin`。
 
+## 2026-12-15 自定义域名线上验收
+
+- [登录页](https://id.kurage.space/login) HTTPS 返回 200。原 Vercel 入口返回 307，保留 `/login?next=%2Fapps` 的路径和参数。
+- 从[博客登录页](https://kurage.space/login)进入新域名，使用 GitHub 登录并返回博客首页。退出通行证后用 Google 重复流程。两次都能在管理面板查看评论管理和友链申请。
+- 两次新博客会话属于同一位有效所有者，博客角色为 `admin`。未登录访问 `GET /api/admin/comments` 返回 401。
+- 本地类型检查、19 项单元与数据库测试、10 项 Edge 测试通过，Vercel 生产构建成功。
+
 ## 待验收
 
 LearnPath 业务接入。Discord 和 GitLab 按需启用后分别验证。
