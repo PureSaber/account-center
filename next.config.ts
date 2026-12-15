@@ -4,6 +4,18 @@ const config: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  async redirects() {
+    const site = process.env.NEXT_PUBLIC_SITE_URL;
+    if (site !== "https://id.kurage.space") return [];
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "kurage-id-puresaber\\.vercel\\.app" }],
+        destination: site + "/:path*",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {
