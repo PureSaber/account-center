@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ArrowLeft, Eye, EyeOff, Mail } from "lucide-react";
 import { Brand } from "./brand";
+import { PublicLinks } from "./public-links";
 import { ProviderOptions } from "./provider-options";
 import type { LoginProvider } from "@/lib/providers";
 import {
@@ -224,6 +225,7 @@ export function LoginForm({
           {mode === "password" && (
             <ProviderOptions enabled={providers} next={next} />
           )}
+          <PublicLinks newTab />
         </div>
       </section>
     </main>

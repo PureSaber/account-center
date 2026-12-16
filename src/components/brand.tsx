@@ -1,8 +1,8 @@
 import Link from "next/link";
 
-export function Brand() {
+export function Brand({ href = "/" }: { href?: string }) {
   return (
-    <Link className="brand" href="/">
+    <Link className="brand" href={href}>
       <svg
         width="40"
         height="40"

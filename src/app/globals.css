@@ -943,6 +943,24 @@ body:has(dialog[open]) {
   width: min(100%, 400px);
   min-width: 0;
 }
+.public-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 clamp(12px, 3vw, 26px);
+  font-size: 13px;
+  color: var(--muted);
+}
+.public-links a {
+  padding: 12px 0;
+}
+.public-links a:hover {
+  color: var(--blue);
+  text-decoration: underline;
+}
+.login-panel-inner .public-links {
+  margin-top: 16px;
+}
 .login-panel h1 {
   font-size: 32px;
   margin: 12px 0 6px;

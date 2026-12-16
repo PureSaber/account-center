@@ -47,6 +47,12 @@ Site URL 与账号中心部署地址保持一致。登录回跳携带 `next`，�
 3. **Supabase** · 在 Authentication → Sign In / Providers 分别填入提供方的 Client ID 和 Client Secret，启用并保存。密钥仅填入对应的提供方配置，不写入代码、文档、截图或 `NEXT_PUBLIC_*`。开启 [Manual Linking](https://supabase.com/docs/guides/auth/auth-identity-linking) 以支持已有成员主动绑定。
 4. **页面更新** · 账号中心读取 `/auth/v1/settings` 的 `external`，缓存 60 秒。刷新登录页和“登录与安全”检查入口，无需重新部署。[Discord](https://supabase.com/docs/guides/auth/social-sign-in/auth-discord) 和 [GitLab](https://supabase.com/docs/guides/auth/social-sign-in/auth-gitlab) 可按需单独启用。
 
+### Google 品牌资料
+
+Google Auth Platform 的应用名称使用「海月通行证」，上传 [120 × 120 PNG](../public/kurage-id.png)。应用首页填写 [公开介绍](https://id.kurage.space/about)，并分别填写[隐私政策](https://id.kurage.space/privacy)和[服务条款](https://id.kurage.space/terms)。这三页无需登录。登录页在新窗口打开这些链接，保留当前的登录请求。
+
+使用项目所有者或编辑者的 Google 账号在 Search Console 核验网站所有权，然后在 Google Auth Platform 检查品牌验证状态。品牌审核与 OAuth 回调分别配置。更新名称和徽标时，保留 Supabase 提供的回调地址和原有权限范围。审核完成后，从博客重新登录，分别检查选择账号页、授权页和博客回跳。
+
 ## 验收
 
 `npm run test:e2e` 启动本地模拟服务，验证授权码及 PKCE、登录返回目标、绑定、取消、邀请码、成员权限与手机布局。每个提供方还需独立完成线上验收。

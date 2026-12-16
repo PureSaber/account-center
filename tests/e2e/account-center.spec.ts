@@ -1,5 +1,39 @@
 import { test, expect, type Page } from "@playwright/test";
 
+test("品牌主页及政策无需登录，打开政策保留授权请求", async ({ page }) => {
+  const path = "/login?next=%2Foauth%2Fconsent%3Fauthorization_id%3Dsample";
+  await page.goto(path);
+  const [info] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.getByRole("link", { name: /关于通行证/ }).click(),
+  ]);
+  await expect(page).toHaveURL(path);
+  await expect(info.getByRole("heading", { level: 1 })).toHaveText(
+    "海月通行证",
+  );
+  await info.screenshot({ path: "test-results/about.png", fullPage: true });
+  await info.setViewportSize({ width: 320, height: 740 });
+  await info.screenshot({
+    path: "test-results/about-mobile.png",
+    fullPage: true,
+  });
+  for (const [path, title] of [
+    ["/about", "海月通行证"],
+    ["/privacy", "隐私政策"],
+    ["/terms", "服务条款"],
+  ]) {
+    if (path !== "/about")
+      await info.getByRole("navigation").getByText(title).click();
+    await expect(info).toHaveURL(path);
+    await expect(info.getByRole("heading", { level: 1 })).toHaveText(title);
+    expect(
+      await info.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+  }
+  await info.getByRole("link", { name: "登录通行证" }).click();
+  await expect(info.getByLabel("邮箱地址")).toBeVisible();
+});
+
 test("第三方登录保留目标，绑定后显示真实身份，取消不影响会话", async ({
   page,
 }) => {
