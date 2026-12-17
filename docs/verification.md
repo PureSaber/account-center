@@ -47,6 +47,13 @@
 - 两次新博客会话属于同一位有效所有者，博客角色为 `admin`。未登录访问 `GET /api/admin/comments` 返回 401。
 - 本地类型检查、19 项单元与数据库测试、10 项 Edge 测试通过，Vercel 生产构建成功。
 
+## 2026-12-16 Google 品牌发布
+
+- Search Console 已通过 HTML 文件验证 `https://id.kurage.space/`，验证文件随 `public/` 发布。
+- Google Auth Platform 的外部应用已切换至正式版。品牌验证通过并发布后，控制台显示品牌正在向用户展示。
+- 退出通行证后，从博客发起 Google 登录。账号选择页显示海月图标和“继续前往 海月通行证”，选择已绑定账号后返回博客首页。
+- 博客管理面板显示评论管理和友链申请，通行证“登录与安全”仍显示 Google 和 GitHub 已绑定。
+
 ## 待验收
 
 LearnPath 业务接入。Discord 和 GitLab 按需启用后分别验证。
