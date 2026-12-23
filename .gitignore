@@ -10,3 +10,4 @@ test-results/
 *.tsbuildinfo
 supabase/.temp/
 integrations/checkouts/
+.vercel

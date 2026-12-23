@@ -2,7 +2,7 @@
 
 面向所有者与受邀用户的私人应用账号中心。Supabase提供身份认证，账号中心管理应用、邀请和访问权限，业务数据继续保存在各应用。
 
-**海月通行证已上线，博客已接入。** 已在[海月通行证](https://id.kurage.space)验证邮箱验证码登录、GitHub 和 Google 绑定。从博客分别使用 GitHub 和 Google 重新登录后，均可正常访问[博客管理面板](https://kurage.space/admin)。详见[验收记录](docs/verification.md)。
+**海月通行证已上线，博客和 [LearnPath](https://learnpath-mu.vercel.app/) 已接入。** 已在[海月通行证](https://id.kurage.space)验证邮箱验证码登录、GitHub 和 Google 绑定。从博客分别使用 GitHub 和 Google 重新登录后，均可正常访问[博客管理面板](https://kurage.space/admin)。详见[验收记录](docs/verification.md)。
 
 ## 当前实现
 
@@ -61,7 +61,7 @@ values ('已有Supabase用户的UUID','显示名称','owner');
 
 平台所有者与应用管理员是不同角色。所有者在账号中心原生会话中管理平台；带`client_id`的应用令牌只能查询对应应用权限，不能管理平台。撤销会话后，即使原刷新令牌仍产生新的访问令牌，该会话也不能恢复账号中心及已接入应用的访问；重新登录产生新的会话。
 
-应用后端及数据库通过`ac_has_app`或`ac_app_role`执行访问控制。博客已按中心角色核验个人数据和管理员请求；LearnPath仍使用原有权限，待完成接入。
+应用后端及数据库通过`ac_has_app`或`ac_app_role`执行访问控制。博客已按中心角色核验个人数据和管理员请求。LearnPath 将应用准入检查与原路线所有权同时用于数据库策略，访客仍可在本机使用。
 
 ## 验证
 
@@ -79,7 +79,7 @@ npm run test:e2e
 - [x] 账号中心线上部署与邮箱验证码登录验收。
 - [x] 生产环境OAuth Server配置与博客客户端注册。
 - [x] 博客接入、真实授权回跳与管理员身份验收。
-- [ ] LearnPath业务代码接入与跨站登录验收。
+- [x] LearnPath 接入通行证，保留访客模式和公开分享。
 - [x] GitHub 真实登录、已有账号绑定和博客回跳验收。
 - [x] Google 真实登录、已有账号绑定和博客回跳验收。
 - [ ] Discord、GitLab 按需启用后分别验证登录和绑定。

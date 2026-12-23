@@ -1,16 +1,13 @@
 # LearnPath与博客接入
 
-账号中心代码在当前仓库。[博客](https://github.com/PureSaber/blog-game-style)已完成接入与线上登录验收，LearnPath待接入。下面分别说明接入契约和博客的现有实现。
+[LearnPath](https://github.com/PureSaber/learnpath) 和[博客](https://github.com/PureSaber/blog-game-style) 共用账号中心，分别维护自己的会话和业务数据。
 
 ## LearnPath
 
-- 在Supabase登记public OAuth客户端，不设置浏览器client secret；回调为站点的`/auth/callback`。
-- 安装并固定`oidc-client-ts`和`@supabase/supabase-js`版本，将`integrations/browser.ts`放入应用的认证模块。
-- 用`createAccountClient`创建OIDC管理器及数据客户端。AuthProvider订阅manager的userLoaded/userUnloaded事件；用户ID来自`user.profile.sub`。游客模式继续由本地数据模块处理。
-- 回调页调用`finishSignIn()`，它验证授权结果并核对`ac_app_role('learnpath')`。应用入口收到`sso=1`时，在当前应用生成PKCE请求并调用`signIn()`。
-- Supabase数据客户端通过`accessToken`回调读取OIDC访问令牌；不要再用supabase-js原生Auth接口刷新OAuth令牌。
-- 将路线、节点、边和资源的私有所有者策略增加`public.ac_has_app('learnpath')`条件；明确公开分享的SELECT策略继续独立生效。
-- 用户资料从账号中心成员表读取，业务数据owner_id保留原有UUID。
+- [网页入口](https://learnpath-mu.vercel.app/) 使用公共 OAuth 客户端，唯一回调为 `https://learnpath-mu.vercel.app/auth/callback`。打开通行证中的 LearnPath 会携带 `sso=1`，由 LearnPath 发起 PKCE 请求。
+- [登录实现](https://github.com/PureSaber/learnpath/blob/main/src/features/auth/login.ts) 使用 `oidc-client-ts` 处理回跳与续期，按 `user.profile.sub` 沿用原用户 UUID。回调和恢复会话时核验 `ac_app_role('learnpath')`。Supabase 数据客户端通过 `accessToken` 取得应用令牌。
+- 桌面版在系统浏览器授权，网页将桌面回调送到固定的本机端口。桌面端校验本次请求的 state 后使用本地 PKCE 验证值换取令牌。
+- 路线、节点、连线、资源、计划和活动记录的私有策略要求 `ac_has_app('learnpath')` 和原所有权。公开分享读取独立保留。访客数据留在本机，上传路线需用户选择。
 
 ## 博客
 

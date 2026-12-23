@@ -4,6 +4,7 @@ const scopeLabels = new Map([
   ["openid", "用唯一账号标识确认你的身份"],
   ["email", "读取邮箱地址和验证状态"],
   ["profile", "读取昵称、头像等个人资料"],
+  ["offline_access", "保持登录状态，自动续期"],
   ["phone", "读取手机号码和验证状态"],
 ]);
 

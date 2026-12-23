@@ -8,7 +8,7 @@ flowchart TD
     auth --> consent[账号中心 /oauth/consent]
     consent --> learn[LearnPath SPA公共OAuth客户端]
     consent --> blog[博客 服务端OAuth客户端]
-    learn --> data[现有路线数据与业务权限]
+    learn --> data[路线、学习计划与活动记录]
     blog --> local[博客SQLite/Turso与业务权限]
 ```
 
@@ -30,4 +30,4 @@ SPA由oidc-client-ts负责协议、state/nonce、刷新和会话事件；向Supa
 
 成员停用立即使`ac_has_app`/`ac_app_role`拒绝访问。所有者撤销成员会话时记录现有session_id；同一会话刷新令牌不会绕开这一限制。该操作不直接修改Supabase托管的Auth表，也不退出用户上游Google/GitHub账号。
 
-门户授权只覆盖接入并执行权限检查的应用；未改造的旧应用继续按原有规则运行。接入LearnPath时需在原有所有者RLS上增加应用准入检查，保留明确公开分享的读取规则。
+门户授权只覆盖接入并执行权限检查的应用；未改造的旧应用继续按原有规则运行。LearnPath 在原有所有者 RLS 上增加应用准入检查，保留明确公开分享的读取规则。
