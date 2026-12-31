@@ -79,6 +79,10 @@ test("授权失败后可继续前往原页面", async ({ page }) => {
 test("邮箱验证码登录保留原返回页面，错误验证码可重试", async ({ page }) => {
   await page.goto("/login?next=%2F%3Fview%3Dprofile&error=callback");
   await page.getByRole("button", { name: "使用邮箱验证码登录" }).click();
+  await expect(page.getByText("验证码只会发送到主邮箱。")).toBeVisible();
+  await expect(page.getByLabel("主邮箱地址")).toBeVisible();
+  for (const name of ["Google", "GitHub"])
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   await page.getByLabel("邮箱地址").fill("owner@example.test");
   await page.getByRole("button", { name: "发送验证码", exact: true }).click();
   await expect(
@@ -352,4 +356,87 @@ test("解绑指定账号，撤销博客授权后仍保留应用角色，可再�
   await page.goto("/oauth/consent?authorization_id=blog");
   await approve();
   await expect(revoke).toBeVisible();
+});
+
+test("主邮箱需新旧地址分别确认，更换后保留账号和第三方绑定", async ({
+  page,
+}) => {
+  await login(page, "before@example.test");
+  await page.goto("/?view=profile");
+  const id = await page.locator(".user-id").innerText();
+  await page.getByRole("button", { name: "更换主邮箱" }).click();
+  await page.getByRole("button", { name: /绑定 GitHub/ }).click();
+  await expect(page.getByRole("status")).toHaveText("已绑定 GitHub。");
+  await page.goto("/auth/callback?change=email&error=expired&next=/login");
+  await expect(page.getByText(/请核对当前主邮箱/)).toBeVisible();
+  await page.screenshot({
+    path: "test-results/security-email.png",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "更换主邮箱" }).click();
+  const dialog = page.getByRole("dialog");
+  const input = dialog.getByLabel("新主邮箱");
+  const submit = dialog.getByRole("button", { name: "发送确认邮件" });
+  await input.fill("BEFORE@example.test");
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toContainText("不同的地址");
+  await input.fill("owner@example.test");
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toContainText("该邮箱不可用");
+  await page.setViewportSize({ width: 320, height: 720 });
+  await input.fill("Next@example.test");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await page.screenshot({ path: "test-results/change-email.png" });
+  await expect
+    .poll(() => dialog.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    .toBe(true);
+  await submit.click();
+  const progress = page.getByText("待确认 · next@example.test");
+  await expect(progress).toBeVisible();
+  await expect(page.getByText(/请核对当前主邮箱/)).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    )
+    .toBe(true);
+  await page.getByRole("button", { name: "修改或重发" }).click();
+  await expect(input).toHaveValue("next@example.test");
+  await dialog.getByRole("button", { name: "重新发送确认邮件" }).click();
+  await expect(dialog).toHaveCount(0);
+  for (const side of ["new", "new"]) {
+    await page.goto("http://127.0.0.1:55432/confirm/" + side);
+    await expect(page).toHaveURL(/view=security$/);
+    await expect(progress).toBeVisible();
+    await expect(page.locator(".provider-row").first()).toContainText(
+      "before@example.test",
+    );
+  }
+  await page.goto("http://127.0.0.1:55432/confirm/current");
+  await expect(page).toHaveURL(/view=security$/);
+  await expect(progress).toHaveCount(0);
+  await expect(page.locator(".provider-row").first()).toContainText(
+    "next@example.test",
+  );
+  await expect(page.getByRole("button", { name: /解绑 GitHub/ })).toBeVisible();
+  await page.goto("/?view=profile");
+  await expect(page.locator(".user-id")).toHaveText(id);
+  await expect(
+    page.getByText("next@example.test", { exact: true }).first(),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "退出登录" }).click();
+  await page.getByLabel("主邮箱地址").fill("before@example.test");
+  await page.getByLabel("密码", { exact: true }).fill("test-password-123");
+  await page.getByRole("button", { name: "进入个人空间" }).click();
+  await expect(page.locator('p[role="alert"]')).toContainText(
+    "邮箱或密码不正确",
+  );
+  await page.getByRole("button", { name: "使用邮箱验证码登录" }).click();
+  await page.getByLabel("主邮箱地址").fill("next@example.test");
+  await page.getByRole("button", { name: "发送验证码", exact: true }).click();
+  await page.getByLabel("邮箱验证码").fill("123456");
+  await page.getByRole("button", { name: "验证并登录" }).click();
+  await expect(page.getByRole("heading", { name: "我的应用。" })).toBeVisible();
+  await page.goto("/?view=profile");
+  await expect(page.locator(".user-id")).toHaveText(id);
 });

@@ -86,11 +86,11 @@ export function LoginForm({
             {mode === "signup"
               ? "请使用收到邀请的邮箱注册。"
               : mode === "reset"
-                ? "输入账号邮箱，接收密码重置链接。"
+                ? "输入主邮箱，接收密码重置链接。"
                 : mode === "verify"
                   ? `验证码已发送至 ${email}。`
                   : mode === "email"
-                    ? "我们会向你的邮箱发送一次性验证码。"
+                    ? "验证码只会发送到主邮箱。"
                     : appLogin
                       ? "登录海月通行证，继续访问刚才的应用。"
                       : invited
@@ -127,7 +127,7 @@ export function LoginForm({
               <input type="hidden" name="email" value={email} />
             ) : (
               <label>
-                邮箱地址
+                {mode === "signup" ? "邀请邮箱地址" : "主邮箱地址"}
                 <input
                   type="email"
                   name="email"
@@ -222,7 +222,7 @@ export function LoginForm({
               </button>
             </p>
           )}
-          {mode === "password" && (
+          {(mode === "password" || mode === "email") && (
             <ProviderOptions enabled={providers} next={next} />
           )}
           <PublicLinks newTab />

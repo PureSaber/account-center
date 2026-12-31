@@ -15,9 +15,11 @@ for (const file of (await readdir(migrations))
   .filter((file) => file.endsWith(".sql"))
   .sort())
   await db.exec(await readFile(new URL(file, migrations), "utf8"));
+const changeId = "10000000-0000-4000-8000-000000000004";
 const ids: Record<string, string> = {
   "owner@example.test": "10000000-0000-4000-8000-000000000001",
   "member@example.test": "10000000-0000-4000-8000-000000000002",
+  "before@example.test": changeId,
   "outside@example.test": "10000000-0000-4000-8000-000000000003",
 };
 for (const [email, id] of Object.entries(ids))
@@ -32,6 +34,18 @@ await db.query(
 await db.exec(
   "update public.ac_applications set url='http://127.0.0.1:5173',oauth_client_id='learn-client',oauth_redirect_uri='http://127.0.0.1:5173/auth/callback' where id='learnpath'; update public.ac_applications set url='http://127.0.0.1:3000',oauth_client_id='blog-client',oauth_redirect_uri='http://127.0.0.1:3000/auth/sso/callback' where id='blog'",
 );
+await db.query(
+  "insert into public.ac_members(user_id,display_name,role) values($1,'换邮箱测试','member')",
+  [changeId],
+);
+let change:
+  | {
+      email: string;
+      challenge: string;
+      redirect: string;
+      confirmed: Set<string>;
+    }
+  | undefined;
 type Token = { id: string; email: string; session: string };
 const tokens = new Map<string, Token>();
 const grants = new Map<
@@ -45,6 +59,7 @@ function user(info: Token) {
   return {
     id: info.id,
     email: info.email,
+    new_email: info.id === changeId ? change?.email : undefined,
     aud: "authenticated",
     role: "authenticated",
     email_confirmed_at: new Date().toISOString(),
@@ -155,8 +170,10 @@ const server = createServer(async (request, response) => {
         send({ message: "Invalid PKCE flow" }, 400);
         return;
       }
-      const linked = identities.get(grant.email) ?? new Set<string>();
-      identities.set(grant.email, linked.add(grant.provider));
+      if (grant.provider) {
+        const linked = identities.get(grant.email) ?? new Set<string>();
+        identities.set(grant.email, linked.add(grant.provider));
+      }
       body.email = grant.email;
     }
     const email = String(body.email),
@@ -254,7 +271,58 @@ const server = createServer(async (request, response) => {
       send({ message: "Invalid JWT", code: "bad_jwt" }, 401);
       return;
     }
+    if (request.method === "PUT") {
+      const email = String(body.email);
+      const redirect = url.searchParams.get("redirect_to");
+      if (
+        info.id !== changeId ||
+        typeof body.code_challenge !== "string" ||
+        redirect !== "http://127.0.0.1:3101/auth/callback?change=email"
+      ) {
+        send({ message: "Invalid change" }, 400);
+        return;
+      }
+      if (ids[email]) {
+        send({ code: "email_exists", message: "Unavailable address" }, 422);
+        return;
+      }
+      change = {
+        email,
+        redirect,
+        challenge: body.code_challenge,
+        confirmed: new Set(),
+      };
+    }
     send(user(info));
+    return;
+  }
+  // Simulate the two inboxes for the dedicated test account.
+  if (url.pathname === "/confirm/current" || url.pathname === "/confirm/new") {
+    if (!change) {
+      send({ message: "No change pending" }, 400);
+      return;
+    }
+    const target = new URL(change.redirect);
+    change.confirmed.add(url.pathname);
+    if (change.confirmed.size === 2) {
+      const { email, challenge } = change;
+      change = undefined;
+      const old = Object.keys(ids).find((key) => ids[key] === changeId)!;
+      await db.query("update auth.users set email=$1 where id=$2", [
+        email,
+        changeId,
+      ]);
+      ids[email] = changeId;
+      delete ids[old];
+      identities.set(email, identities.get(old) ?? new Set<string>());
+      identities.delete(old);
+      for (const token of tokens.values())
+        if (token.id === changeId) token.email = email;
+      const code = randomUUID();
+      grants.set(code, { email, challenge, provider: "" });
+      target.searchParams.set("code", code);
+    } else target.searchParams.set("message", "Confirmation link accepted");
+    response.writeHead(302, { Location: target.href }).end();
     return;
   }
   if (url.pathname === "/auth/v1/logout") {

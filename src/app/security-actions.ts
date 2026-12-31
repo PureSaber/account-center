@@ -1,10 +1,49 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { siteUrl } from "@/lib/config";
+import { emailAddress, textField } from "@/lib/validation";
 import { dashboard } from "@/lib/data";
 import { linkedAccounts } from "@/lib/providers";
 import { loginSettings } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
+
+export async function changeEmailAction(form: FormData): Promise<ActionState> {
+  const { user, data, supabase } = await dashboard();
+  if (
+    data.member?.status !== "active" ||
+    data.member.user_id !== user.id ||
+    user.id !== form.get("account") ||
+    !user.email ||
+    user.email !== form.get("current")
+  )
+    return { error: "账号信息已变更，请刷新页面。" };
+  let email: string;
+  try {
+    email = emailAddress(textField(form, "email", 254));
+  } catch {
+    return { error: "请填写有效的邮箱地址。" };
+  }
+  if (email === user.email.toLowerCase())
+    return { error: "请填写与当前主邮箱不同的地址。" };
+  try {
+    const { error } = await supabase.auth.updateUser(
+      { email },
+      { emailRedirectTo: siteUrl() + "/auth/callback?change=email" },
+    );
+    if (error?.status === 429) return { error: "发送过于频繁，请稍后再试。" };
+    if (
+      error?.code === "email_exists" ||
+      error?.code === "email_address_invalid"
+    )
+      return { error: "该邮箱不可用，请换一个地址。" };
+    if (error) return { error: "确认邮件发送失败，请核对邮箱后重试。" };
+  } catch {
+    return { error: "无法连接认证服务，请稍后重试。" };
+  }
+  revalidatePath("/");
+  return { success: "已发送确认邮件。" };
+}
 
 export async function disconnectAction(form: FormData): Promise<ActionState> {
   const { user, data, supabase } = await dashboard();

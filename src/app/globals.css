@@ -632,6 +632,23 @@ input[type="checkbox"] {
   border-bottom: 1px solid var(--line);
   font-size: 14px;
 }
+.email-actions {
+  display: flex;
+  gap: 4px 20px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.email-progress {
+  background: var(--paper);
+  border-radius: 10px;
+  margin-top: 12px;
+  padding: 14px;
+  font-size: 14px;
+}
+.email-progress p {
+  color: var(--muted);
+  margin: 6px 0;
+}
 .bindings .provider-row:last-child,
 .device-row:last-child,
 .invite-row:last-child,

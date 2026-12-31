@@ -2,7 +2,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Blocks, KeyRound, Mail, Monitor, Smartphone } from "lucide-react";
 import { otherSessionsAction } from "@/app/actions";
-import { disconnectAction } from "@/app/security-actions";
+import { changeEmailAction, disconnectAction } from "@/app/security-actions";
 import type { LinkedAccount, LoginProvider } from "@/lib/providers";
 import { scopeDescription, type AppGrant } from "@/lib/oauth";
 import type { ActionState, DeviceSession } from "@/lib/types";
@@ -14,6 +14,8 @@ export type SignInDetails = {
   linked: LinkedAccount[];
   grants: AppGrant[] | null;
   verified: boolean;
+  pendingEmail?: string;
+  emailIssue?: boolean;
   providers: LoginProvider[] | null;
   feedback: { error?: string; linked?: string };
 };
@@ -21,6 +23,72 @@ export type SignInDetails = {
 type Confirmation =
   | { operation: "unlink"; account: LinkedAccount; title: string }
   | { operation: "revoke"; grant: AppGrant };
+
+function ChangeEmail({
+  accountId,
+  email,
+  pendingEmail,
+  close,
+}: {
+  accountId: string;
+  email: string;
+  pendingEmail?: string;
+  close: (message?: string) => void;
+}) {
+  const [address, setAddress] = useState(pendingEmail ?? "");
+  const [state, action, pending] = useActionState(
+    async (_: { attempted: string; error?: string }, form: FormData) => {
+      const result = await changeEmailAction(form);
+      if (result.success) close(result.success);
+      return { attempted: String(form.get("email")), error: result.error };
+    },
+    { attempted: "", error: undefined },
+  );
+  return (
+    <Modal
+      title="更换主邮箱"
+      subtitle="请在当前浏览器中分别打开新旧邮箱收到的确认链接。更换后，账号和应用权限保持不变。"
+      busy={pending}
+      onClose={() => close()}
+    >
+      <form action={action} className="stack">
+        <input type="hidden" name="account" value={accountId} />
+        <input type="hidden" name="current" value={email} />
+        <div>
+          <strong>当前主邮箱</strong>
+          <p>{email}</p>
+        </div>
+        <label>
+          新主邮箱
+          <input
+            type="email"
+            name="email"
+            autoComplete="off"
+            autoFocus
+            required
+            maxLength={254}
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            disabled={pending}
+            placeholder="you@example.com"
+          />
+        </label>
+        {state.error && state.attempted === address && (
+          <p role="alert" className="notice error">
+            {state.error}
+          </p>
+        )}
+        <button className="button primary" type="submit" disabled={pending}>
+          {pending
+            ? "正在发送…"
+            : pendingEmail && address === pendingEmail
+              ? "重新发送确认邮件"
+              : "发送确认邮件"}
+        </button>
+      </form>
+    </Modal>
+  );
+}
 
 function ConfirmDisconnect({
   accountId,
@@ -197,12 +265,15 @@ export function Security({
   grants,
   providers,
   verified,
+  pendingEmail,
+  emailIssue,
   feedback,
 }: SignInDetails & {
   accountId: string;
   email: string;
   sessions: DeviceSession[];
 }) {
+  const [editingEmail, setEditingEmail] = useState(false);
   const [choice, setChoice] = useState<Confirmation | null>(null);
   const [message, setMessage] = useState("");
   const devices = sessions.toSorted(
@@ -226,14 +297,52 @@ export function Security({
               <Mail size={20} />
             </span>
             <div>
-              <strong>邮箱 · {verified ? "已验证" : "未验证"}</strong>
+              <strong>主邮箱 · {verified ? "已验证" : "未验证"}</strong>
               <p>{email}</p>
+              <p>用于接收登录验证码和重置密码邮件。</p>
+              <div className="email-actions">
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => setEditingEmail(true)}
+                >
+                  {pendingEmail ? "修改或重发" : "更换主邮箱"}
+                </button>
+                <Link className="text-button" href="/password">
+                  修改密码
+                </Link>
+              </div>
             </div>
-            <Link className="text-button" href="/password">
-              修改密码
-            </Link>
           </div>
+          {emailIssue && !message && (
+            <p role="alert" className="notice error">
+              请核对当前主邮箱。如果仍待确认，请重新发送确认邮件。
+            </p>
+          )}
+          {pendingEmail && (
+            <div className="email-progress" role="status">
+              <strong>待确认 · {pendingEmail}</strong>
+              <p>
+                请在发起更换的浏览器中打开新旧邮箱的确认链接。确认完成前，请继续用原主邮箱登录。
+              </p>
+              <a className="text-button" href="/?view=security">
+                刷新状态
+              </a>
+            </div>
+          )}
+          {editingEmail && (
+            <ChangeEmail
+              accountId={accountId}
+              email={email}
+              pendingEmail={pendingEmail}
+              close={(success) => {
+                if (success) setMessage(success);
+                setEditingEmail(false);
+              }}
+            />
+          )}
           <h3>第三方账号</h3>
+          <p className="muted">绑定后，可在登录页选择对应平台进入同一账号。</p>
           <ProviderOptions
             enabled={providers}
             linked={linked}

@@ -11,6 +11,17 @@ export async function GET(request: NextRequest) {
   const link = providers.find((provider) => provider === params.get("link"));
   const next = localPath(params.get("next"));
   const origin = siteUrl();
+  if (params.get("change") === "email") {
+    const security = new URL("/?view=security", origin);
+    // The first of the two confirmations can return without a session code.
+    if (params.has("error")) security.searchParams.set("emailChange", "retry");
+    else if (code) {
+      const client = await supabaseServer();
+      const { error } = await client.auth.exchangeCodeForSession(code);
+      if (error) security.searchParams.set("emailChange", "retry");
+    }
+    return NextResponse.redirect(security);
+  }
   const failure = new URL(link ? "/?view=security" : "/login", origin);
   if (!link) failure.searchParams.set("next", next);
   failure.searchParams.set(

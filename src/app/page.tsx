@@ -11,7 +11,12 @@ export const dynamic = "force-dynamic";
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; error?: string; linked?: string }>;
+  searchParams: Promise<{
+    view?: string;
+    error?: string;
+    linked?: string;
+    emailChange?: string;
+  }>;
 }) {
   const { user, supabase, data } = await dashboard();
   if (!data.member)
@@ -42,6 +47,8 @@ export default async function Home({
       linked={linkedAccounts(user, settings)}
       grants={grants}
       verified={!!user.email_confirmed_at}
+      pendingEmail={user.new_email || undefined}
+      emailIssue={params.emailChange === "retry"}
       feedback={{ error: params.error, linked: params.linked }}
       data={data}
       providers={settings?.providers ?? null}

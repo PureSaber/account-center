@@ -19,7 +19,10 @@
 
 ## 管理登录身份和应用授权
 
-在“登录与安全”里可以分别管理两种连接。
+在“登录与安全”里管理主邮箱、第三方账号和应用授权。
+
+- **主邮箱**用于密码登录、接收登录验证码和重置密码。选择“更换主邮箱”，在发起更换的浏览器中打开新旧邮箱的确认链接。两边都确认后，新地址生效。账号中心通过 [updateUser](https://supabase.com/docs/reference/javascript/auth-updateuser) 发起更换，读取当前用户的 `email` 和 `new_email` 显示进度。成员和应用角色继续使用原用户 ID。
+- 在 Supabase 开启 **Secure email change**，更换邮箱的邮件模板使用 `{{ .ConfirmationURL }}`，回调地址为 `<NEXT_PUBLIC_SITE_URL>/auth/callback?change=email`。首次确认可能没有授权码，页面以刷新后的主邮箱为准。
 
 - **第三方账号**显示已绑定的邮箱或用户名。选择解绑并确认后，服务端重新读取当前用户和认证配置，核对具体身份，确保还保留已启用的已验证邮箱或其他可用登录方式，再调用 [unlinkIdentity](https://supabase.com/docs/reference/javascript/auth-unlinkidentity)。
 - **已授权应用**通过 [listGrants](https://supabase.com/docs/reference/javascript/oauth-server-listgrants) 展示个人授权记录，包括已从应用列表移除的客户端。确认撤销时核对账号、客户端和授权时间，再调用 [revokeGrant](https://supabase.com/docs/reference/javascript/oauth-server-revokegrant)。应用会话失效，成员角色保留，下次从应用登录时可重新授权。

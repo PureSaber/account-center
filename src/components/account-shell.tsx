@@ -270,7 +270,7 @@ export function AccountShell({
               <div>
                 <Mail />
                 <span>
-                  账号邮箱<strong>{auth.verified ? "已验证" : "未验证"}</strong>
+                  主邮箱<strong>{auth.verified ? "已验证" : "未验证"}</strong>
                 </span>
               </div>
               <div>
@@ -317,10 +317,18 @@ export function AccountShell({
                     required
                   />
                 </label>
-                <label>
-                  账号邮箱
-                  <input readOnly value={member.email} />
-                </label>
+                <div>
+                  <strong>主邮箱</strong>
+                  <p>{member.email}</p>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => nav("security")}
+                  >
+                    {auth.pendingEmail ? "查看更换进度" : "更换主邮箱"}{" "}
+                    <ArrowRight size={15} />
+                  </button>
+                </div>
               </ActionForm>
             </section>
             <section className="panel stack">
