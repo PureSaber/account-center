@@ -4,7 +4,7 @@
 
 ## LearnPath
 
-- [网页入口](https://learnpath-mu.vercel.app/) 使用公共 OAuth 客户端，唯一回调为 `https://learnpath-mu.vercel.app/auth/callback`。打开通行证中的 LearnPath 会携带 `sso=1`，由 LearnPath 发起 PKCE 请求。
+- [LearnPath](https://learn.kurage.space/) 与[原入口](https://learnpath-mu.vercel.app/) 使用同一公共 OAuth 客户端。Supabase OAuth Apps 登记两个完整的 HTTPS 回调地址，路径均为 `/auth/callback`。通行证应用表登记新入口和新回调。网页在发起登录的域名完成授权，已安装的旧版桌面客户端继续使用原回调。打开通行证中的 LearnPath 会携带 `sso=1`，由 LearnPath 发起 PKCE 请求。
 - [登录实现](https://github.com/PureSaber/learnpath/blob/main/src/features/auth/login.ts) 使用 `oidc-client-ts` 处理回跳与续期，按 `user.profile.sub` 沿用原用户 UUID。回调和恢复会话时核验 `ac_app_role('learnpath')`。Supabase 数据客户端通过 `accessToken` 取得应用令牌。
 - 桌面版在系统浏览器授权，网页将桌面回调送到固定的本机端口。桌面端校验本次请求的 state 后使用本地 PKCE 验证值换取令牌。
 - 路线、节点、连线、资源、计划和活动记录的私有策略要求 `ac_has_app('learnpath')` 和原所有权。公开分享读取独立保留。访客数据留在本机，上传路线需用户选择。

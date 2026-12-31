@@ -2,7 +2,7 @@
 
 面向所有者与受邀用户的私人应用账号中心。Supabase提供身份认证，账号中心管理应用、邀请和访问权限，业务数据继续保存在各应用。
 
-**海月通行证已上线，博客和 [LearnPath](https://learnpath-mu.vercel.app/) 已接入。** 已在[海月通行证](https://id.kurage.space)验证邮箱验证码登录、GitHub 和 Google 绑定。从博客分别使用 GitHub 和 Google 重新登录后，均可正常访问[博客管理面板](https://kurage.space/admin)。详见[验收记录](docs/verification.md)。
+**海月通行证已上线，博客和 [LearnPath](https://learn.kurage.space/) 已接入。** 已在[海月通行证](https://id.kurage.space)验证邮箱验证码登录、GitHub 和 Google 绑定。从博客分别使用 GitHub 和 Google 重新登录后，均可正常访问[博客管理面板](https://kurage.space/admin)。详见[验收记录](docs/verification.md)。
 
 ## 当前实现
 

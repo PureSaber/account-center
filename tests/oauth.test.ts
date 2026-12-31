@@ -36,6 +36,39 @@ describe("跨应用授权返回", () => {
       ]),
     ).toBeUndefined();
   });
+  it("LearnPath 新旧入口均检查回调路径和应用权限", () => {
+    const primary = "https://learn.kurage.space/auth/callback";
+    const legacy = "https://learnpath-mu.vercel.app/auth/callback";
+    for (const uri of [primary, legacy]) {
+      const registered = { ...app, oauth_redirect_uri: uri };
+      for (const target of [primary, legacy]) {
+        expect(
+          authorizedCallback(target + "?code=x&state=s", [registered]),
+        ).toBe(registered);
+        for (const off of [
+          { access: false },
+          { active: false },
+          { oauth_client_id: null },
+        ])
+          expect(
+            authorizedCallback(target, [{ ...registered, ...off }]),
+          ).toBeUndefined();
+      }
+      for (const wrong of [
+        primary + "/more",
+        "https://learn.kurage.space.example.org/auth/callback",
+        "http://learn.kurage.space/auth/callback",
+        "https://other.vercel.app/auth/callback",
+      ])
+        expect(authorizedCallback(wrong, [registered])).toBeUndefined();
+    }
+    expect(
+      authorizedCallback(legacy, [
+        { ...app, id: "other", oauth_redirect_uri: primary },
+      ]),
+    ).toBeUndefined();
+    expect(authorizedCallback(primary, [app])).toBeUndefined();
+  });
   it("应用会话加密后可恢复；被篡改或换密钥后不可读取", () => {
     const key = randomBytes(32).toString("base64");
     const session = { accessToken: "private-token", subject: "user" };

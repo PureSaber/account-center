@@ -20,6 +20,12 @@ export type AppGrant = {
   grantedAt: string;
 };
 
+// Existing desktop builds still use the original LearnPath callback.
+const learnPathCallbacks = new Set([
+  "https://learn.kurage.space/auth/callback",
+  "https://learnpath-mu.vercel.app/auth/callback",
+]);
+
 export function authorizedCallback(target: string, apps: CenterApp[]) {
   const url = new URL(target);
   return apps.find((app) => {
@@ -30,6 +36,17 @@ export function authorizedCallback(target: string, apps: CenterApp[]) {
       !app.oauth_redirect_uri
     )
       return false;
+    if (
+      app.id === "learnpath" &&
+      learnPathCallbacks.has(app.oauth_redirect_uri)
+    ) {
+      return (
+        !url.username &&
+        !url.password &&
+        !url.hash &&
+        learnPathCallbacks.has(url.origin + url.pathname)
+      );
+    }
     const registered = new URL(app.oauth_redirect_uri);
     if (
       url.origin !== registered.origin ||
